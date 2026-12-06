@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { parseSheet } from "./sheets";
+import { buildStandings, buildResults } from "./standings";
+
+const SCHOOLS = [
+  ["CLSU", "Central Luzon State University"],
+  ["NEUST", "Nueva Ecija University of Science and Technology"],
+  ["TSU", "Tarlac State University"],
+];
+const COMPS = [
+  ["C1", "Dance", "Folk Dance", "Dec 8", "done", ""],
+  ["C2", "Music", "Kundiman", "Dec 8", "pending", ""],
+  ["C3", "Special Category", "Mr. and Ms. CAASUC 3 (Talent)", "Dec 8", "pending", "talent"],
+];
+
+let passed = 0;
+const check = (label: string, fn: () => void) => { fn(); passed++; console.log("  ok  " + label); };
+
+console.log("sheet parsing");
+
+check("clean rows parse and carry their cluster", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [
+    ["", "Folk Dance", "CLSU", 1, "Sinagtala", true, "ana", "F-001"],
+    ["", "Folk Dance", "NEUST", 2, "", true, "ana", "F-001"],
+  ]);
+  assert.equal(out.warnings.length, 0);
+  assert.equal(out.rows.length, 2);
+  assert.equal(out.rows[0].cluster, "Dance");
+  assert.equal(out.counts.published, 2);
+});
+
+check("a stray-space / lower-case code is normalised, not dropped", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [["", "Folk Dance", "  clsu ", 1, "", true, "", ""]]);
+  assert.equal(out.warnings.length, 0);
+  assert.equal(out.rows[0].school, "CLSU");
+});
+
+check("an unknown school warns with the real row number and scores nothing", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [
+    ["", "Folk Dance", "CLSU", 1, "", true, "", ""],
+    ["", "Folk Dance", "BULSU", 2, "", true, "", ""],
+  ]);
+  assert.equal(out.rows.length, 1);
+  assert.match(out.warnings[0], /^Row 3: unknown school/);
+});
+
+check("rank 9 is a valid participation placement", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [["", "Folk Dance", "CLSU", 9, "", true, "", ""]]);
+  assert.equal(out.warnings.length, 0);
+  assert.equal(out.rows[0].rank, 9);
+});
+
+check("a rank past 13 warns rather than silently scoring", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [["", "Folk Dance", "CLSU", 14, "", true, "", ""]]);
+  assert.equal(out.rows.length, 0);
+  assert.match(out.warnings[0], /rank must be 1-13/);
+});
+
+check("the talent competition carries its own scale through", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [
+    ["", "Mr. and Ms. CAASUC 3 (Talent)", "CLSU", 1, "", true, "", ""],
+  ]);
+  assert.equal(out.rows[0].scale, "talent");
+  assert.equal(buildStandings(out.rows, out.schools).find((x) => x.school === "CLSU")!.points, 5);
+});
+
+check("a points override in column I is read", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [
+    ["", "Folk Dance", "CLSU", 1, "", true, "", "", 3],
+  ]);
+  assert.equal(out.rows[0].pointsOverride, 3);
+});
+
+check("a competition missing from COMPETITIONS warns but still scores", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [["", "Street Dance", "CLSU", 1, "", true, "", ""]]);
+  assert.equal(out.rows.length, 1);
+  assert.equal(out.rows[0].cluster, "Uncategorised");
+  assert.match(out.warnings[0], /not in the COMPETITIONS tab/);
+});
+
+check("one school may legitimately take two places in one competition", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [
+    ["", "Folk Dance", "CLSU", 1, "Soloist A", true, "", ""],
+    ["", "Folk Dance", "CLSU", 3, "Soloist B", true, "", ""],
+  ]);
+  assert.equal(out.warnings.length, 0);
+  assert.equal(out.rows.length, 2);
+  assert.equal(buildStandings(out.rows, out.schools).find((x) => x.school === "CLSU")!.points, 16);
+});
+
+check("an exact repeat is dropped, not double-scored", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [
+    ["", "Folk Dance", "CLSU", 1, "", true, "", ""],
+    ["", "Folk Dance", "CLSU", 1, "", true, "", ""],
+  ]);
+  assert.equal(out.rows.length, 1, "the repeat must not be kept");
+  assert.match(out.warnings.join(" "), /duplicate of an earlier row/);
+  const s = buildStandings(out.rows, out.schools);
+  assert.equal(s.find((x) => x.school === "CLSU")!.points, 10, "must not be 20");
+  assert.deepEqual(s.find((x) => x.school === "CLSU")!.medals, [1, 0, 0, 0, 0]);
+});
+
+console.log("participation points derived from COMPETITIONS");
+
+const COMPS_P = [
+  ["C1", "Dance", "Folk Dance", "Dec 8", "done", "", "ALL"],
+  ["C2", "Music", "Kundiman", "Dec 8", "pending", "", "CLSU, TSU"],
+];
+
+check("every listed participant without a placement earns one point", () => {
+  const out = parseSheet(SCHOOLS, COMPS_P, [
+    ["", "Folk Dance", "CLSU", 1, "", true, "", ""],
+    ["", "Folk Dance", "NEUST", 2, "", true, "", ""],
+  ]);
+  const s = buildStandings(out.rows, out.schools);
+  assert.equal(s.find((x) => x.school === "CLSU")!.points, 10);
+  assert.equal(s.find((x) => x.school === "TSU")!.points, 1, "TSU competed but did not place");
+  assert.equal(s.find((x) => x.school === "TSU")!.participations, 1);
+});
+
+check("a named participant list only awards the schools named", () => {
+  const out = parseSheet(SCHOOLS, COMPS_P, [["", "Kundiman", "CLSU", 1, "", true, "", ""]]);
+  const s = buildStandings(out.rows, out.schools);
+  assert.equal(s.find((x) => x.school === "TSU")!.points, 1);
+  assert.equal(s.find((x) => x.school === "NEUST")!.points, 0, "not in the participant list");
+});
+
+check("no participation points before the competition has a published result", () => {
+  const out = parseSheet(SCHOOLS, COMPS_P, [["", "Folk Dance", "CLSU", 1, "", false, "", ""]]);
+  assert.equal(buildStandings(out.rows, out.schools).every((x) => x.points === 0), true);
+});
+
+check("an explicit low rank is kept instead of being derived twice", () => {
+  const out = parseSheet(SCHOOLS, COMPS_P, [
+    ["", "Folk Dance", "CLSU", 1, "", true, "", ""],
+    ["", "Folk Dance", "TSU", 9, "", true, "", ""],
+  ]);
+  const tsu = out.rows.filter((r) => r.school === "TSU" && r.competition === "Folk Dance");
+  assert.equal(tsu.length, 1);
+  assert.equal(tsu[0].rank, 9);
+  assert.equal(tsu[0].derived, false);
+});
+
+check("blank rows are skipped silently", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [[], ["", "", "", "", "", ""], ["", "Folk Dance", "CLSU", 1, "", true, "", ""]]);
+  assert.equal(out.warnings.length, 0);
+  assert.equal(out.rows.length, 1);
+});
+
+check("unchecked publish box keeps a result out of the public payload", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [["", "Folk Dance", "CLSU", 1, "", false, "", ""]]);
+  assert.equal(out.counts.published, 0);
+  assert.equal(buildResults(out.rows, out.schools).length, 0);
+  assert.equal(buildStandings(out.rows, out.schools).every((s) => s.points === 0), true);
+});
+
+check("end to end: published rows reach the standings", () => {
+  const out = parseSheet(SCHOOLS, COMPS, [
+    ["", "Folk Dance", "CLSU", 1, "", true, "", ""],
+    ["", "Folk Dance", "NEUST", 1, "", true, "", ""],
+    ["", "Vocal Solo (Kundiman)", "TSU", 3, "", true, "", ""],
+  ]);
+  const s = buildStandings(out.rows, out.schools);
+  assert.equal(s.find((x) => x.school === "CLSU")!.points, 10);
+  assert.equal(s.find((x) => x.school === "NEUST")!.points, 10);
+  assert.equal(s.find((x) => x.school === "TSU")!.position, 3, "tied firsts must skip position 2");
+  assert.equal(buildResults(out.rows, out.schools).length, 2);
+});
+
+console.log(`\n${passed} checks passed`);

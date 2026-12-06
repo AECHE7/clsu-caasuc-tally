@@ -1,0 +1,73 @@
+import "server-only"; // importing this from a client component fails the build
+
+import { parseSheet, type SheetData } from "./sheets";
+
+type ScriptPayload = {
+  ok: boolean;
+  error?: string;
+  updatedAt?: string;
+  pollMs?: number;
+  schools?: unknown[][];
+  competitions?: unknown[][];
+  results?: unknown[][];
+};
+
+async function fetchFromScript(mode: "public" | "admin"): Promise<ScriptPayload> {
+  const base = process.env.APPS_SCRIPT_URL;
+  const token =
+    mode === "admin"
+      ? process.env.APPS_SCRIPT_ADMIN_TOKEN || process.env.APPS_SCRIPT_TOKEN
+      : process.env.APPS_SCRIPT_TOKEN;
+  if (!base) throw new Error("APPS_SCRIPT_URL is not set");
+  if (!token) throw new Error("APPS_SCRIPT_TOKEN is not set");
+
+  const url = new URL(base);
+  url.searchParams.set("token", token);
+  if (mode === "admin") url.searchParams.set("mode", "admin");
+
+  const res = await fetch(url, {
+    // Apps Script answers from script.google.com and redirects the payload to
+    // script.googleusercontent.com, so redirects must be followed.
+    redirect: "follow",
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000), // Apps Script cold starts take a second or two
+  });
+  if (!res.ok) throw new Error(`Apps Script HTTP ${res.status}`);
+
+  // A web app cannot set a status code, so failure arrives as 200 + ok:false.
+  // It also returns an HTML login page if "Who has access" is misconfigured.
+  const body = await res.text();
+  let json: ScriptPayload;
+  try {
+    json = JSON.parse(body) as ScriptPayload;
+  } catch {
+    throw new Error(
+      "Apps Script did not return JSON. Check that the web app is deployed with " +
+        'Who has access = "Anyone".',
+    );
+  }
+  if (!json.ok) throw new Error(`Apps Script: ${json.error ?? "unknown error"}`);
+  return json;
+}
+
+
+
+/** Reads the live sheet through Apps Script. Server-side only. */
+export async function readSheet(
+  mode: "public" | "admin" = "public",
+): Promise<SheetData & { sourceUpdatedAt: string | null; pollMs: number | null }> {
+  if (process.env.DEMO_MODE === "1") {
+    const { demoSheet } = await import("./demo");
+    return { ...demoSheet(), sourceUpdatedAt: new Date().toISOString(), pollMs: null };
+  }
+  const payload = await fetchFromScript(mode);
+  return {
+    ...parseSheet(
+      payload.schools ?? [],
+      payload.competitions ?? [],
+      payload.results ?? [],
+    ),
+    sourceUpdatedAt: payload.updatedAt ?? null,
+    pollMs: typeof payload.pollMs === "number" ? payload.pollMs : null,
+  };
+}
