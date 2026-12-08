@@ -7170,55 +7170,55 @@ button.primary,
 }
 
 
-/* ---------- Mobile Standings Table Fit Fix (zero PTS clipping on 360px-430px phones) ---------- */
+/* ---------- Mobile Standings Table Fit Fix (zero PTS clipping & zero colSpan ghost columns) ---------- */
 @media (max-width: 640px) {
   .table-card table {
-    table-layout: fixed;
+    table-layout: auto;
     width: 100%;
   }
 
   .table-card thead th,
-  .table-card tbody td {
+  .table-card tbody tr:not(.drawer-row) td {
     padding: 9px 4px;
   }
 
   .table-card thead th:nth-child(1),
-  .table-card tbody td.pos {
-    width: 28px;
+  .table-card tbody tr:not(.drawer-row) td.pos {
+    width: 24px;
     padding-left: 8px;
     padding-right: 2px;
     font-size: 13px;
   }
 
   .table-card thead th:nth-child(2),
-  .table-card tbody td:nth-child(2) {
-    width: auto;
+  .table-card tbody tr:not(.drawer-row) td:nth-child(2) {
+    width: 100%;
     padding-left: 4px;
     padding-right: 4px;
-    overflow: hidden;
   }
 
   .table-card thead th:nth-child(3),
   .table-card thead th:nth-child(4),
   .table-card thead th:nth-child(5),
-  .table-card tbody td:nth-child(3),
-  .table-card tbody td:nth-child(4),
-  .table-card tbody td:nth-child(5) {
-    width: 30px;
+  .table-card tbody tr:not(.drawer-row) td:nth-child(3),
+  .table-card tbody tr:not(.drawer-row) td:nth-child(4),
+  .table-card tbody tr:not(.drawer-row) td:nth-child(5) {
+    width: 26px;
     font-size: 13px;
     text-align: center;
+    white-space: nowrap;
   }
 
   .table-card thead th:nth-child(3),
   .table-card thead th:nth-child(4),
   .table-card thead th:nth-child(5) {
     font-size: 9.5px;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
   }
 
   .table-card thead th:last-child,
-  .table-card tbody td.pts {
-    width: 44px;
+  .table-card tbody tr:not(.drawer-row) td.pts {
+    width: 40px;
     padding-left: 4px;
     padding-right: 8px;
     font-size: 14.5px;
@@ -7240,6 +7240,7 @@ button.primary,
   .table-card .school-info {
     min-width: 0;
     flex: 1;
+    max-width: 132px;
     overflow: hidden;
   }
 
@@ -7282,8 +7283,27 @@ button.primary,
   }
 }
 
-@media (max-width: 375px) {
+@media (max-width: 390px) {
+  .table-card .school-info {
+    max-width: 112px;
+  }
+
   .table-card .pin-tag {
     display: none;
+  }
+}
+
+
+.drawer-cell-sm {
+  display: none;
+}
+
+@media (max-width: 620px) {
+  .drawer-cell-lg {
+    display: none;
+  }
+
+  .drawer-cell-sm {
+    display: table-cell;
   }
 }

@@ -217,80 +217,88 @@ export default function StandingsTable({
                   <td className="pts">{r.points}</td>
                 </tr>
 
-                {isExpanded && (
-                  <tr className="drawer-row">
-                    <td colSpan={9}>
-                      <div className="drawer-box">
-                        <div className="drawer-head">
-                          <div className="drawer-mascot-cluster">
-                            <MascotSprite
-                              code={r.school}
-                              size={46}
-                              mode={r.position === 1 && r.points > 0 ? "celebrate" : "idle"}
-                            />
-                            <div>
-                              <strong>
-                                {r.name}
-                                {MASCOT_MONIKER[r.school] ? ` · ${MASCOT_MONIKER[r.school]}` : ""}
-                              </strong>
-                              <span className="drawer-sub">
-                                {schoolAwards.length} top-5{" "}
-                                {schoolAwards.length === 1 ? "award" : "awards"}
-                                {r.participations > 0
-                                  ? ` · ${r.participations} participation pt${r.participations === 1 ? "" : "s"}`
-                                  : ""}
-                              </span>
-                            </div>
+                {isExpanded && (() => {
+                  const drawerBox = (
+                    <div className="drawer-box">
+                      <div className="drawer-head">
+                        <div className="drawer-mascot-cluster">
+                          <MascotSprite
+                            code={r.school}
+                            size={46}
+                            mode={r.position === 1 && r.points > 0 ? "celebrate" : "idle"}
+                          />
+                          <div>
+                            <strong>
+                              {r.name}
+                              {MASCOT_MONIKER[r.school] ? ` · ${MASCOT_MONIKER[r.school]}` : ""}
+                            </strong>
+                            <span className="drawer-sub">
+                              {schoolAwards.length} top-5{" "}
+                              {schoolAwards.length === 1 ? "award" : "awards"}
+                              {r.participations > 0
+                                ? ` · ${r.participations} participation pt${r.participations === 1 ? "" : "s"}`
+                                : ""}
+                            </span>
                           </div>
-                          {onSelectSchool && schoolAwards.length > 0 && (
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onSelectSchool(r.school);
-                              }}
-                            >
-                              {isSelected ? (
-                                <>
-                                  <IconCheck size={13} />
-                                  <span>Showing in feed</span>
-                                </>
-                              ) : (
-                                <>
-                                  <span>Filter results feed</span>
-                                  <IconArrowRight size={13} />
-                                </>
-                              )}
-                            </button>
-                          )}
                         </div>
-
-                        {schoolAwards.length === 0 ? (
-                          <div className="drawer-empty">
-                            No published top-5 awards recorded for {r.school} yet.
-                          </div>
-                        ) : (
-                          <div className="drawer-list">
-                            {schoolAwards.map((a, ai) => (
-                              <div className="drawer-item" key={`${a.competition}-${a.rank}-${ai}`}>
-                                <span className={"r m" + a.rank}>
-                                  {ORDINAL[a.rank] ?? a.rank}
-                                </span>
-                                <span className="drawer-event">
-                                  <strong>{a.competition}</strong>
-                                  {a.entry && <span className="e"> · {a.entry}</span>}
-                                </span>
-                                <span className="drawer-cluster">{a.cluster}</span>
-                                <span className="p">+{a.points} pts</span>
-                              </div>
-                            ))}
-                          </div>
+                        {onSelectSchool && schoolAwards.length > 0 && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectSchool(r.school);
+                            }}
+                          >
+                            {isSelected ? (
+                              <>
+                                <IconCheck size={13} />
+                                <span>Showing in feed</span>
+                              </>
+                            ) : (
+                              <>
+                                <span>Filter results feed</span>
+                                <IconArrowRight size={13} />
+                              </>
+                            )}
+                          </button>
                         )}
                       </div>
-                    </td>
-                  </tr>
-                )}
+
+                      {schoolAwards.length === 0 ? (
+                        <div className="drawer-empty">
+                          No published top-5 awards recorded for {r.school} yet.
+                        </div>
+                      ) : (
+                        <div className="drawer-list">
+                          {schoolAwards.map((a, ai) => (
+                            <div className="drawer-item" key={`${a.competition}-${a.rank}-${ai}`}>
+                              <span className={"r m" + a.rank}>
+                                {ORDINAL[a.rank] ?? a.rank}
+                              </span>
+                              <span className="drawer-event">
+                                <strong>{a.competition}</strong>
+                                {a.entry && <span className="e"> · {a.entry}</span>}
+                              </span>
+                              <span className="drawer-cluster">{a.cluster}</span>
+                              <span className="p">+{a.points} pts</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                  return (
+                    <tr className="drawer-row">
+                      <td colSpan={9} className="drawer-cell-lg">
+                        {drawerBox}
+                      </td>
+                      <td colSpan={6} className="drawer-cell-sm">
+                        {drawerBox}
+                      </td>
+                    </tr>
+                  );
+                })()}
               </Fragment>
             );
           })}
