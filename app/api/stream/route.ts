@@ -34,6 +34,7 @@ export async function GET(req: Request) {
           eventName: process.env.NEXT_PUBLIC_EVENT_NAME ?? "CAASUC 3 RCAF 2026",
           pollMs: sheet.pollMs,
           banner: sheet.banner,
+          incomingEvent: sheet.incomingEvent,
           holdStandings: sheet.holdStandings,
           standings: buildStandings(sheet.rows, sheet.schools),
           results: buildResults(sheet.rows, sheet.schools),
@@ -49,7 +50,7 @@ export async function GET(req: Request) {
       const pushIfChanged = async (force = false) => {
         try {
           const snap = await fetchSnapshot();
-          const sig = `${snap.updatedAt}|${snap.counts.published}|${snap.banner ?? ""}|${snap.holdStandings}`;
+          const sig = `${snap.updatedAt}|${snap.counts.published}|${snap.banner ?? ""}|${snap.incomingEvent ?? ""}|${snap.holdStandings}`;
           if (force || sig !== lastStamp) {
             lastStamp = sig;
             send("standings", snap);

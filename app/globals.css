@@ -1870,8 +1870,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
-  *,
+  *:not(.pixel-sprite):not(.pixel-fx):not(.reveal-rays):not(.reveal-champ-card):not(.reveal-row):not(.conf-px):not(.incoming-call):not(.incoming-pulse-bar):not(.incoming-dot),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
@@ -5004,4 +5003,403 @@ button.primary,
 /* During Race Replay playback, override with snappy sprint hop */
 .pixel-sprite.hopping {
   animation: pixelHop 0.38s steps(2, end) infinite;
+}
+
+/* ---------- Pixel FX Sparkle + Intense Incoming Call + Cinematic 5th-to-1st Reveal ---------- */
+@keyframes pixelTwinkle {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0.25; transform: translateY(-0.8px); }
+}
+
+.pixel-fx {
+  animation: pixelTwinkle 0.85s steps(2, end) infinite;
+}
+
+/* Intense Incoming Result Hype Call */
+@keyframes hypeGlow {
+  0%, 100% { box-shadow: 0 12px 34px rgba(245, 179, 36, 0.35), 0 0 0 1px rgba(245, 179, 36, 0.7); }
+  50% { box-shadow: 0 16px 46px rgba(239, 68, 68, 0.5), 0 0 0 2px rgba(250, 204, 21, 0.95); }
+}
+
+@keyframes scanSweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+
+.incoming-call {
+  position: fixed;
+  left: 50%;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(94vw, 560px);
+  z-index: 70;
+  background: linear-gradient(135deg, #1b1206 0%, #2a1807 50%, #141c27 100%);
+  border: 2px solid var(--brand-orange);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  color: #f4f7fa;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  overflow: hidden;
+  animation: hypeGlow 1.1s ease-in-out infinite, riseIn 0.3s ease both;
+}
+
+.incoming-call.is-projector {
+  bottom: 24px;
+  width: min(86vw, 820px);
+  padding: 18px 24px;
+}
+
+.incoming-pulse-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.22), transparent);
+  pointer-events: none;
+  animation: scanSweep 1.6s linear infinite;
+}
+
+.incoming-inner {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+}
+
+.incoming-badge-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+
+.incoming-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: pulseRing 0.9s infinite;
+}
+
+.incoming-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #facc15;
+}
+
+.incoming-event {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: clamp(18px, 4vw, 26px);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.incoming-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-top: 3px;
+}
+
+.incoming-close {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Cinematic 5th -> 1st Champion Reveal Modal */
+@keyframes spinRays {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes slamIn {
+  0% { opacity: 0; transform: translateY(22px) scale(0.92); }
+  70% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes champBurst {
+  0% { opacity: 0; transform: scale(0.75); }
+  65% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(540deg); opacity: 0; }
+}
+
+.reveal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: radial-gradient(circle at 50% 30%, rgba(24, 34, 48, 0.96), rgba(7, 10, 14, 0.98));
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+  color: #f4f7fa;
+}
+
+.reveal-rays {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 140vmax;
+  height: 140vmax;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(245, 179, 36, 0.08) 0deg 12deg,
+    transparent 12deg 28deg
+  );
+  animation: spinRays 22s linear infinite;
+  pointer-events: none;
+}
+
+.reveal-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.conf-px {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 8px;
+  animation: confettiFall 3.4s linear infinite;
+}
+
+.conf-px.c1 { background: #facc15; }
+.conf-px.c2 { background: #4ade80; }
+.conf-px.c3 { background: #38bdf8; }
+.conf-px.c4 { background: #f97316; }
+.conf-px.c5 { background: #fb7185; }
+.conf-px.c6 { background: #ffffff; }
+
+.reveal-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 640px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: rgba(15, 20, 28, 0.92);
+  border: 1px solid rgba(245, 179, 36, 0.45);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.reveal-backdrop.is-projector .reveal-stage {
+  max-width: 920px;
+  padding: 28px 32px;
+}
+
+.reveal-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.reveal-live-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(245, 179, 36, 0.2);
+  color: #facc15;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  margin-bottom: 6px;
+}
+
+.reveal-cluster {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #9aa7b8;
+  font-weight: 700;
+}
+
+.reveal-title {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: clamp(20px, 4.5vw, 32px);
+  font-weight: 800;
+  margin: 2px 0 0;
+  color: #ffffff;
+}
+
+.reveal-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.reveal-champ-card {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22) 0%, rgba(249, 115, 22, 0.14) 55%, rgba(16, 185, 129, 0.14) 100%);
+  border: 2px solid #facc15;
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 0 32px rgba(250, 204, 21, 0.28);
+  animation: champBurst 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-champ-crown {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #fef08a;
+  margin-bottom: 10px;
+}
+
+.reveal-champ-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.reveal-champ-info {
+  flex: 1;
+  min-width: 140px;
+}
+
+.reveal-champ-school {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: clamp(24px, 5vw, 36px);
+  font-weight: 800;
+  line-height: 1.05;
+  color: #ffffff;
+}
+
+.reveal-champ-moniker {
+  font-size: 13px;
+  color: #fde68a;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.reveal-champ-entry {
+  font-size: 12.5px;
+  color: #e2e8f0;
+  margin-top: 2px;
+}
+
+.reveal-champ-pts {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: clamp(20px, 4vw, 28px);
+  font-weight: 800;
+  color: #facc15;
+  font-variant-numeric: tabular-nums;
+}
+
+.reveal-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reveal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  animation: slamIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-row.rank-2 {
+  border-color: rgba(203, 213, 225, 0.55);
+  background: rgba(203, 213, 225, 0.1);
+}
+
+.reveal-row.rank-3 {
+  border-color: rgba(212, 143, 92, 0.55);
+  background: rgba(212, 143, 92, 0.1);
+}
+
+.reveal-rank-badge {
+  min-width: 78px;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 4px 7px;
+  border-radius: var(--radius-sm);
+  background: rgba(11, 14, 18, 0.75);
+  color: #cbd5e1;
+  flex: none;
+}
+
+.reveal-rank-badge.m2 { color: #e2e8f0; border: 1px solid rgba(203, 213, 225, 0.4); }
+.reveal-rank-badge.m3 { color: #f0ab78; border: 1px solid rgba(212, 143, 92, 0.4); }
+
+.reveal-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.reveal-who strong {
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.reveal-who span {
+  font-size: 12px;
+  color: #9aa7b8;
+}
+
+.reveal-pts {
+  font-size: 14px;
+  font-weight: 800;
+  color: #facc15;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.reveal-building {
+  text-align: center;
+  margin-top: 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #facc15;
 }

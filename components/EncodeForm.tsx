@@ -58,6 +58,8 @@ export default function EncodeForm({
   const [partCodes, setPartCodes] = useState<string[]>([]);
   const [partDirty, setPartDirty] = useState<boolean>(false);
   const [savingParts, setSavingParts] = useState<boolean>(false);
+  const [hypeActive, setHypeActive] = useState<boolean>(false);
+  const [sendingHype, setSendingHype] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -104,7 +106,40 @@ export default function EncodeForm({
     const metaParts = selectedMeta?.participants;
     setPartCodes(metaParts && metaParts.length > 0 ? metaParts : allCodes);
     setPartDirty(false);
+    setHypeActive(false);
   }, [competition, selectedMeta, schools]);
+
+  const toggleIncomingHype = async (activate: boolean) => {
+    if (!competition) return;
+    setSendingHype(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/encode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "setIncoming",
+          competition: activate ? competition : "",
+        }),
+      });
+      const json = (await res.json()) as { ok: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      setHypeActive(activate);
+      setStatus({
+        kind: "ok",
+        msg: activate
+          ? `Live Incoming Call triggered for "${competition}"! Public phones & projector will show the standby hype animation.`
+          : "Incoming Call cleared.",
+      });
+    } catch (err) {
+      setStatus({
+        kind: "err",
+        msg: err instanceof Error ? err.message : "Could not trigger incoming call.",
+      });
+    } finally {
+      setSendingHype(false);
+    }
+  };
 
   const togglePart = (code: string) => {
     setPartCodes((prev) =>
@@ -421,13 +456,28 @@ export default function EncodeForm({
         </div>
 
         {selectedMeta && (
-          <div className="encode-meta">
-            <span className="pill">
-              {scale === "talent"
-                ? "Talent scale · 5 / 4 / 3 / 2 / 1"
-                : "Standard scale · 10 / 8 / 6 / 4 / 2 · +1 for 6th–12th"}
-            </span>
-            {selectedMeta.schedule && <span className="muted">{selectedMeta.schedule}</span>}
+          <div className="encode-meta" style={{ justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <span className="pill">
+                {scale === "talent"
+                  ? "Talent scale · 5 / 4 / 3 / 2 / 1"
+                  : "Standard scale · 10 / 8 / 6 / 4 / 2 · +1 for 6th–12th"}
+              </span>
+              {selectedMeta.schedule && <span className="muted">{selectedMeta.schedule}</span>}
+            </div>
+            <button
+              type="button"
+              className={hypeActive ? "mini-btn confirm-danger" : "primary"}
+              style={{ padding: "6px 12px", fontSize: 12 }}
+              disabled={sendingHype}
+              onClick={() => toggleIncomingHype(!hypeActive)}
+            >
+              {sendingHype
+                ? "Sending…"
+                : hypeActive
+                  ? "Stop Incoming Call"
+                  : "Announce Incoming (Live Hype)"}
+            </button>
           </div>
         )}
 

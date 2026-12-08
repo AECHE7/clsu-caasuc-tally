@@ -69,6 +69,7 @@ function buildPayload_(mode) {
   var props = PropertiesService.getScriptProperties();
   var pollMs = Number(props.getProperty('POLL_MS'));
   var bannerText = String(props.getProperty('BANNER_TEXT') || '').trim();
+  var incomingEvent = String(props.getProperty('INCOMING_EVENT') || '').trim();
   var holdRaw = String(props.getProperty('HOLD_STANDINGS') || '').trim().toUpperCase();
   var holdStandings = holdRaw === 'TRUE' || holdRaw === '1' || holdRaw === 'YES';
   var results = clean_(readTab_(SHEET_RESULTS, 9));
@@ -100,6 +101,7 @@ function buildPayload_(mode) {
     updatedAt: new Date().toISOString(),
     pollMs: pollMs > 0 ? pollMs : null,
     banner: bannerText || null,
+    incomingEvent: incomingEvent || null,
     holdStandings: holdStandings,
     schools: clean_(readTab_(SHEET_SCHOOLS, 4)),
     competitions: competitions,
@@ -301,6 +303,16 @@ function doPost(e) {
       return json_({ ok: true, action: 'setCeremonyControls', banner: bText || null, holdStandings: hold });
     }
 
+    // Action 7: trigger or clear "Incoming Event" live hype announcement on / and /display
+    if (p.action === 'setIncoming') {
+      var propsIn = PropertiesService.getScriptProperties();
+      var evName = String(p.competition || '').trim().slice(0, 140);
+      if (evName) propsIn.setProperty('INCOMING_EVENT', evName);
+      else propsIn.deleteProperty('INCOMING_EVENT');
+      CacheService.getScriptCache().remove(CACHE_KEY + ':public');
+      return json_({ ok: true, action: 'setIncoming', incomingEvent: evName || null });
+    }
+
     var incoming = Array.isArray(p.rows) && p.rows.length > 0 ? p.rows : [p];
     var now = new Date();
     var toWrite = [];
@@ -366,6 +378,8 @@ function doPost(e) {
     }
 
     sheet.getRange(targetRow, 1, toWrite.length, 9).setValues(toWrite);
+    // Automatically clear the Incoming Event hype call once results are written
+    try { PropertiesService.getScriptProperties().deleteProperty('INCOMING_EVENT'); } catch (ignored) {}
     CacheService.getScriptCache().remove(CACHE_KEY + ':public');
     return json_({ ok: true, startRow: targetRow, count: toWrite.length });
   } catch (err) {

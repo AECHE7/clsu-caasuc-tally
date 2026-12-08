@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { useTally, asOf, ago, ageMs, type Tally } from "@/lib/useTally";
+import type { CompetitionResult } from "@/lib/standings";
 import BrandLogo from "@/components/BrandLogo";
 import FestivalLogo from "@/components/FestivalLogo";
+import LiveRevealOverlay from "@/components/LiveRevealOverlay";
 import SchoolBadge from "@/components/SchoolBadge";
 import StandingsTable from "@/components/StandingsTable";
-import { IconArrowLeft, IconRefresh, IconZoomIn } from "@/components/Icons";
+import { IconArrowLeft, IconRefresh, IconTrophy, IconZoomIn } from "@/components/Icons";
 
 const STALE_AFTER_MS = 150_000;
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th", "5th"];
@@ -64,6 +66,8 @@ export default function Display() {
   const [spotIdx, setSpotIdx] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [awake, setAwake] = useState<boolean>(false);
+  const [revealResult, setRevealResult] = useState<CompetitionResult | null>(null);
+  const seenCompsRef = useRef<Set<string> | null>(null);
 
   // Live Manila clock (ticks every 15s so "ago()" stays fresh too)
   useEffect(() => {
@@ -156,6 +160,23 @@ export default function Display() {
     return () => clearInterval(t);
   }, [latest.length]);
 
+  // Automatically trigger dramatic 5th -> 1st Champion Reveal on projector when a new event is published
+  useEffect(() => {
+    const resList = shownData?.results ?? [];
+    if (resList.length === 0) return;
+    if (seenCompsRef.current === null) {
+      seenCompsRef.current = new Set(resList.map((r) => r.competition.toUpperCase()));
+      return;
+    }
+    for (const r of resList) {
+      const k = r.competition.toUpperCase();
+      if (!seenCompsRef.current.has(k)) {
+        seenCompsRef.current.add(k);
+        setRevealResult(r);
+      }
+    }
+  }, [shownData?.results]);
+
   const activeSpot = latest.length > 0 ? latest[spotIdx % latest.length] : null;
   const age = ageMs(shownData?.updatedAt);
   const stale = offline || error !== null || (age !== null && age > STALE_AFTER_MS);
@@ -175,6 +196,16 @@ export default function Display() {
           <IconRefresh size={13} />
           <span>Refresh</span>
         </button>
+        {latest.length > 0 && (
+          <button
+            type="button"
+            className="d-ctrl-btn"
+            onClick={() => setRevealResult(latest[0])}
+          >
+            <IconTrophy size={13} />
+            <span>Test Reveal</span>
+          </button>
+        )}
         <button type="button" className="d-ctrl-btn" onClick={toggleFullscreen}>
           <IconZoomIn size={13} />
           <span>{isFullscreen ? "Exit Fullscreen" : "Fullscreen (F)"}</span>
@@ -303,6 +334,13 @@ export default function Display() {
         </span>
         <span>clsu-caasuc-tally.vercel.app</span>
       </footer>
+
+      <LiveRevealOverlay
+        incomingEvent={shownData?.incomingEvent ?? null}
+        revealResult={revealResult}
+        onDismissReveal={() => setRevealResult(null)}
+        projector
+      />
     </div>
   );
 }

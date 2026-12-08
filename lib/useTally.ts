@@ -17,6 +17,7 @@ export type Tally = {
   warningCount: number;
   pollMs: number | null;
   banner?: string | null;
+  incomingEvent?: string | null;
   holdStandings?: boolean;
 };
 

@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useTally, asOf, ago, ageMs } from "@/lib/useTally";
-import { buildClusterLeaders } from "@/lib/standings";
+import { buildClusterLeaders, type CompetitionResult } from "@/lib/standings";
 import BrandLogo from "@/components/BrandLogo";
 import FestivalLogo from "@/components/FestivalLogo";
+import LiveRevealOverlay from "@/components/LiveRevealOverlay";
 import MascotSprite, { MASCOT_MONIKER } from "@/components/MascotSprite";
 import SchoolBadge from "@/components/SchoolBadge";
 import StandingsTable from "@/components/StandingsTable";
@@ -90,6 +91,8 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [viewers, setViewers] = useState<number | null>(null);
   const [alertsOn, setAlertsOn] = useState<boolean>(false);
+  const [revealResult, setRevealResult] = useState<CompetitionResult | null>(null);
+  const [dismissedIncoming, setDismissedIncoming] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const seenCompsRef = useRef<Set<string> | null>(null);
 
@@ -319,9 +322,10 @@ export default function Home() {
   const progressPct =
     totalComps > 0 ? Math.min(100, Math.round((results.length / totalComps) * 100)) : 0;
   const ceremonyBanner = data?.banner ?? null;
+  const incomingEvent = data?.incomingEvent ?? null;
   const holdStandings = data?.holdStandings === true;
 
-  // Notify opted-in spectators whenever a brand-new competition result lands
+  // Trigger dramatic 5th->1st reveal + optional browser notification whenever a brand-new competition result lands
   useEffect(() => {
     if (results.length === 0) return;
     if (seenCompsRef.current === null) {
@@ -332,6 +336,7 @@ export default function Home() {
       const k = r.competition.toUpperCase();
       if (!seenCompsRef.current.has(k)) {
         seenCompsRef.current.add(k);
+        setRevealResult(r);
         if (alertsOn && typeof Notification !== "undefined" && Notification.permission === "granted") {
           const top3 = r.places
             .slice(0, 3)
@@ -508,6 +513,20 @@ export default function Home() {
                     {copied ? <IconCheck size={15} /> : <IconShare size={15} />}
                     <span>{copied ? "Link copied" : "Share tally"}</span>
                   </button>
+                  {latest.length > 0 && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="overflow-item"
+                      onClick={() => {
+                        setRevealResult(latest[0]);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <IconTrophy size={15} />
+                      <span>Replay latest reveal</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -1390,6 +1409,15 @@ export default function Home() {
           updatedAt={data.updatedAt}
         />
       )}
+
+      <LiveRevealOverlay
+        incomingEvent={
+          incomingEvent && dismissedIncoming !== incomingEvent ? incomingEvent : null
+        }
+        revealResult={revealResult}
+        onDismissReveal={() => setRevealResult(null)}
+        onDismissIncoming={() => setDismissedIncoming(incomingEvent)}
+      />
     </>
   );
 }

@@ -8,6 +8,7 @@ type ScriptPayload = {
   updatedAt?: string;
   pollMs?: number;
   banner?: string | null;
+  incomingEvent?: string | null;
   holdStandings?: boolean;
   schools?: unknown[][];
   competitions?: unknown[][];
@@ -76,6 +77,7 @@ export async function readSheet(
     sourceUpdatedAt: string | null;
     pollMs: number | null;
     banner: string | null;
+    incomingEvent: string | null;
     holdStandings: boolean;
   }
 > {
@@ -86,6 +88,7 @@ export async function readSheet(
       sourceUpdatedAt: new Date().toISOString(),
       pollMs: null,
       banner: null,
+      incomingEvent: null,
       holdStandings: false,
     };
   }
@@ -100,6 +103,10 @@ export async function readSheet(
     sourceUpdatedAt: payload.updatedAt ?? null,
     pollMs: typeof payload.pollMs === "number" ? payload.pollMs : null,
     banner: typeof payload.banner === "string" && payload.banner.trim() ? payload.banner.trim() : null,
+    incomingEvent:
+      typeof payload.incomingEvent === "string" && payload.incomingEvent.trim()
+        ? payload.incomingEvent.trim()
+        : null,
     holdStandings: payload.holdStandings === true,
   };
 }

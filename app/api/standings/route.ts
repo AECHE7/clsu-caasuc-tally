@@ -27,6 +27,7 @@ async function build(): Promise<string> {
     sourceUpdatedAt,
     pollMs,
     banner,
+    incomingEvent,
     holdStandings,
   } = await readSheet();
   return JSON.stringify({
@@ -37,6 +38,7 @@ async function build(): Promise<string> {
     eventName: process.env.NEXT_PUBLIC_EVENT_NAME ?? "CAASUC 3 RCAF 2026",
     pollMs,
     banner,
+    incomingEvent,
     holdStandings,
     standings: buildStandings(rows, schools),
     results: buildResults(rows, schools),

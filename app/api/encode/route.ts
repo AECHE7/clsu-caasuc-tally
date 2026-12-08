@@ -36,6 +36,7 @@ type EncodePayload =
   | { action: "setNewsPublished"; rowNumber: number; published: boolean }
   | { action: "setParticipants"; competition: string; participants: string }
   | { action: "setCeremonyControls"; banner?: string; holdStandings?: boolean }
+  | { action: "setIncoming"; competition?: string }
   | { action?: "append"; rows: EncodeRowInput[] };
 
 export async function POST(req: Request) {
@@ -154,6 +155,12 @@ export async function POST(req: Request) {
       action: "setCeremonyControls",
       banner: String(body.banner ?? "").trim().slice(0, 260),
       holdStandings: Boolean(body.holdStandings),
+    };
+  } else if (body.action === "setIncoming") {
+    forward = {
+      token: adminToken,
+      action: "setIncoming",
+      competition: String(body.competition ?? "").trim().slice(0, 140),
     };
   } else {
     const rawRows = Array.isArray(body.rows) ? body.rows : [];
