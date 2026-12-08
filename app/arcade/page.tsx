@@ -83,8 +83,8 @@ export default function ArcadePage() {
       <LiveRevealOverlay
         incomingEvent={activeIncoming}
         revealResult={revealResult}
-        standings={data?.standings ?? []}
-        onFinishReveal={() => setRevealResult(null)}
+        topSchools={data?.standings?.slice(0, 3).map((s) => s.school)}
+        onDismissReveal={() => setRevealResult(null)}
         onDismissIncoming={() => setDismissedIncoming(data?.incomingEvent ?? null)}
       />
     </div>
