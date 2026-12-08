@@ -27,10 +27,12 @@ export default function EncodeForm({
   schools,
   competitions,
   existingRows,
+  initialIncoming = null,
 }: {
   schools: School[];
   competitions: CompetitionMeta[];
   existingRows: ResultRow[];
+  initialIncoming?: string | null;
 }) {
   const router = useRouter();
   const clusters = useMemo(() => {
@@ -58,8 +60,11 @@ export default function EncodeForm({
   const [partCodes, setPartCodes] = useState<string[]>([]);
   const [partDirty, setPartDirty] = useState<boolean>(false);
   const [savingParts, setSavingParts] = useState<boolean>(false);
-  const [hypeActive, setHypeActive] = useState<boolean>(false);
+  const [hypeActive, setHypeActive] = useState<boolean>(
+    Boolean(initialIncoming && initialIncoming.toUpperCase() === (filteredComps[0]?.name ?? "").toUpperCase()),
+  );
   const [sendingHype, setSendingHype] = useState<boolean>(false);
+  const [step1Msg, setStep1Msg] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -106,12 +111,16 @@ export default function EncodeForm({
     const metaParts = selectedMeta?.participants;
     setPartCodes(metaParts && metaParts.length > 0 ? metaParts : allCodes);
     setPartDirty(false);
-    setHypeActive(false);
-  }, [competition, selectedMeta, schools]);
+    setHypeActive(
+      Boolean(initialIncoming && initialIncoming.toUpperCase() === competition.toUpperCase()),
+    );
+    setStep1Msg(null);
+  }, [competition, selectedMeta, schools, initialIncoming]);
 
   const toggleIncomingHype = async (activate: boolean) => {
     if (!competition) return;
     setSendingHype(true);
+    setStep1Msg(null);
     setStatus(null);
     try {
       const res = await fetch("/api/encode", {
@@ -125,17 +134,18 @@ export default function EncodeForm({
       const json = (await res.json()) as { ok: boolean; error?: string };
       if (!res.ok || !json.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       setHypeActive(activate);
-      setStatus({
-        kind: "ok",
-        msg: activate
-          ? `Live Incoming Call triggered for "${competition}"! Public phones & projector will show the standby hype animation.`
-          : "Incoming Call cleared.",
-      });
+      const msg = activate
+        ? `Live Incoming Call ACTIVE for "${competition}" — showing on / and /display within ~15–30s.`
+        : "Incoming Call cleared.";
+      setStep1Msg({ kind: "ok", msg });
+      setStatus({ kind: "ok", msg });
     } catch (err) {
-      setStatus({
-        kind: "err",
-        msg: err instanceof Error ? err.message : "Could not trigger incoming call.",
-      });
+      const raw = err instanceof Error ? err.message : "Could not trigger incoming call.";
+      const hint = raw.toLowerCase().includes("rank") || raw.toLowerCase().includes("row 1")
+        ? "Your Google Apps Script needs the latest Code.gs deployed (Deploy -> Manage deployments -> Edit -> New version -> Deploy)."
+        : raw;
+      setStep1Msg({ kind: "err", msg: hint });
+      setStatus({ kind: "err", msg: hint });
     } finally {
       setSendingHype(false);
     }
@@ -478,6 +488,15 @@ export default function EncodeForm({
                   ? "Stop Incoming Call"
                   : "Announce Incoming (Live Hype)"}
             </button>
+          </div>
+        )}
+
+        {step1Msg && (
+          <div
+            className={"notice " + (step1Msg.kind === "ok" ? "ok-notice" : "err-notice")}
+            style={{ marginTop: 10, marginBottom: 0 }}
+          >
+            <strong>{step1Msg.kind === "ok" ? "Live Hype:" : "Action needed:"}</strong> {step1Msg.msg}
           </div>
         )}
 

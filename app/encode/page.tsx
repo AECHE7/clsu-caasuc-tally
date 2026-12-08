@@ -40,6 +40,7 @@ export default async function EncodePage({
   let competitions = [] as Awaited<ReturnType<typeof readSheet>>["competitions"];
   let existingRows = [] as Awaited<ReturnType<typeof readSheet>>["rows"];
   let existingNews = [] as Awaited<ReturnType<typeof readSheet>>["news"];
+  let initialIncoming: string | null = null;
   let failure: string | null = null;
   try {
     const sheet = await readSheet("admin");
@@ -47,6 +48,7 @@ export default async function EncodePage({
     competitions = sheet.competitions;
     existingRows = sheet.rows;
     existingNews = sheet.news;
+    initialIncoming = sheet.incomingEvent;
   } catch (e) {
     failure = e instanceof Error ? e.message : "Unknown error";
   }
@@ -100,6 +102,7 @@ export default async function EncodePage({
             schools={schools}
             competitions={competitions}
             existingRows={existingRows}
+            initialIncoming={initialIncoming}
           />
           <NewsPostForm existingNews={existingNews} />
         </>
