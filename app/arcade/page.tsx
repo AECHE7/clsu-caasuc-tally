@@ -68,7 +68,7 @@ export default function ArcadePage() {
         )}
       </header>
 
-      <MascotArcade pauseSignal={pauseForLive} />
+      <MascotArcade pauseSignal={pauseForLive} standings={data?.standings ?? []} />
 
       <footer className="arcade-disclaimer">
         Scores and badges in Fan Arcade are saved locally on your device for fun and social

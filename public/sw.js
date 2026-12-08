@@ -3,8 +3,8 @@
 // - Network-First with Cache Fallback for public pages & /api/standings
 // - Never caches /encode, /admin, or write APIs
 
-const STATIC_CACHE = "caasuc3-static-v4";
-const DATA_CACHE = "caasuc3-data-v4";
+const STATIC_CACHE = "caasuc3-static-v5";
+const DATA_CACHE = "caasuc3-data-v5";
 
 const PRECACHE_URLS = [
   "/",

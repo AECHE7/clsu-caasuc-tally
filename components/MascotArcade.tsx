@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Standing } from "@/lib/standings";
 import MascotSprite, { MASCOT_MONIKER } from "./MascotSprite";
 import {
   ARCADE_BADGES,
@@ -65,8 +66,10 @@ const GROUND_Y = 324;
 
 export default function MascotArcade({
   pauseSignal = false,
+  standings = [],
 }: {
   pauseSignal?: boolean;
+  standings?: Standing[];
 }) {
   const [profile, setProfile] = useState<ArcadeProfile>(DEFAULT_PROFILE);
   const [hydrated, setHydrated] = useState(false);
@@ -157,7 +160,7 @@ export default function MascotArcade({
 
   useEffect(() => {
     const img = new Image();
-    img.src = `/mascots/${profile.school}.png`;
+    img.src = `/mascots/sheets/${profile.school}.png`;
     img.onload = () => {
       spriteImgRef.current = img;
     };
@@ -815,8 +818,17 @@ export default function MascotArcade({
         ctx.shadowBlur = 18;
       }
       if (spriteImgRef.current) {
+        const sheet = spriteImgRef.current;
+        const fps = e.feverTimer > 0 ? 12 : isPlaying ? 8 : 5;
+        const frameIdx = Math.floor((now / 1000) * fps) % 4;
+        const frameW = Math.floor(sheet.naturalWidth / 4) || 160;
+        const frameH = sheet.naturalHeight || 160;
         ctx.drawImage(
-          spriteImgRef.current,
+          sheet,
+          frameIdx * frameW,
+          0,
+          frameW,
+          frameH,
           -spriteSize / 2,
           -spriteSize,
           spriteSize,
@@ -872,6 +884,9 @@ export default function MascotArcade({
     setSharing(true);
     setShareMsg(null);
     try {
+      const found = standings.find(
+        (s) => s.school.toUpperCase() === summary.school.toUpperCase(),
+      );
       const blob = await generateShareCardBlob({
         playerName: profile.playerName,
         school: summary.school,
@@ -881,6 +896,15 @@ export default function MascotArcade({
         golds: summary.golds,
         maxCombo: summary.maxCombo,
         badges: profile.badges,
+        standing: found
+          ? {
+              position: found.position,
+              points: found.points,
+              golds: found.medals[0],
+              silvers: found.medals[1],
+              bronzes: found.medals[2],
+            }
+          : null,
       });
       if (!blob) throw new Error("Failed to render card");
 
@@ -1267,6 +1291,23 @@ export default function MascotArcade({
                   </span>
                 </div>
               </div>
+
+              {(() => {
+                const st = standings.find(
+                  (s) => s.school.toUpperCase() === summary.school.toUpperCase(),
+                );
+                if (!st || st.points <= 0) return null;
+                return (
+                  <div className="asc-standing-bar">
+                    <IconTrophy size={13} />
+                    <span>
+                      Official CAASUC 3 Standing: <strong>#{st.position}</strong> ·{" "}
+                      <strong>{st.points} pts</strong> ({st.medals[0]}G {st.medals[1]}S{" "}
+                      {st.medals[2]}B)
+                    </span>
+                  </div>
+                );
+              })()}
 
               <div className="asc-stats">
                 <div>

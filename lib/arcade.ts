@@ -252,9 +252,18 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+export type ShareStanding = {
+  position: number;
+  points: number;
+  golds: number;
+  silvers: number;
+  bronzes: number;
+};
+
 /**
  * Generates a crisp 1080x1350 social-media-ready score card PNG (IG / FB Story / Post)
- * with player name, 32-bit SUC mascot, school moniker, score, rank tier, and earned badges.
+ * with player name, 32-bit SUC mascot, school moniker, official CAASUC 3 standing,
+ * score, rank tier, and earned badges.
  */
 export async function generateShareCardBlob(opts: {
   playerName: string;
@@ -265,6 +274,7 @@ export async function generateShareCardBlob(opts: {
   golds: number;
   maxCombo: number;
   badges: string[];
+  standing?: ShareStanding | null;
 }): Promise<Blob | null> {
   const W = 1080;
   const H = 1350;
@@ -347,18 +357,37 @@ export async function generateShareCardBlob(opts: {
   ctx.fillText(`${opts.school} · ${moniker.toUpperCase()}`, W / 2, 718);
 
   // Rank Tier badge
-  drawRoundedRect(ctx, W / 2 - 210, 748, 420, 54, 27);
+  drawRoundedRect(ctx, W / 2 - 210, 744, 420, 50, 25);
   ctx.fillStyle = tier.color + "26";
   ctx.fill();
   ctx.strokeStyle = tier.color;
   ctx.lineWidth = 2.5;
   ctx.stroke();
   ctx.fillStyle = tier.color;
-  ctx.font = "800 24px system-ui, -apple-system, sans-serif";
-  ctx.fillText(tier.label, W / 2, 784);
+  ctx.font = "800 22px system-ui, -apple-system, sans-serif";
+  ctx.fillText(tier.label, W / 2, 777);
+
+  // Official CAASUC 3 Standing strip (live from standings!)
+  if (opts.standing && opts.standing.points > 0) {
+    drawRoundedRect(ctx, 96, 810, W - 192, 54, 16);
+    ctx.fillStyle = accent + "22";
+    ctx.fill();
+    ctx.strokeStyle = accent + "80";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 22px system-ui, -apple-system, sans-serif";
+    ctx.fillText(
+      `OFFICIAL CAASUC 3 STANDING: #${opts.standing.position} · ${opts.standing.points} PTS (${opts.standing.golds}G ${opts.standing.silvers}S ${opts.standing.bronzes}B)`,
+      W / 2,
+      845,
+    );
+  }
 
   // Score Box
-  drawRoundedRect(ctx, 96, 836, W - 192, 196, 26);
+  const scoreTop = opts.standing && opts.standing.points > 0 ? 880 : 836;
+  const scoreH = opts.standing && opts.standing.points > 0 ? 168 : 196;
+  drawRoundedRect(ctx, 96, scoreTop, W - 192, scoreH, 26);
   ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
   ctx.fill();
   ctx.strokeStyle = "rgba(255,255,255,0.12)";
@@ -369,16 +398,20 @@ export async function generateShareCardBlob(opts: {
   const cols = [
     { label: "FINAL SCORE", val: String(opts.score), color: "#facc15" },
     { label: "PERSONAL BEST", val: String(Math.max(opts.score, opts.bestScore)), color: "#ffffff" },
-    { label: "GOLD / COMBO", val: `${opts.golds}G · ${opts.maxCombo}x`, color: "#4ade80" },
+    {
+      label: opts.game === "match" ? "PAIRS / COMBO" : "GOLD / COMBO",
+      val: `${opts.golds}${opts.game === "match" ? "P" : "G"} · ${opts.maxCombo}x`,
+      color: "#4ade80",
+    },
   ];
   cols.forEach((c, idx) => {
     const cx = 96 + ((W - 192) / 3) * (idx + 0.5);
     ctx.fillStyle = "#94a3b8";
     ctx.font = "700 20px system-ui, -apple-system, sans-serif";
-    ctx.fillText(c.label, cx, 892);
+    ctx.fillText(c.label, cx, scoreTop + 50);
     ctx.fillStyle = c.color;
-    ctx.font = "800 56px system-ui, -apple-system, sans-serif";
-    ctx.fillText(c.val, cx, 976);
+    ctx.font = "800 52px system-ui, -apple-system, sans-serif";
+    ctx.fillText(c.val, cx, scoreTop + 126);
   });
 
   // Earned Badges Section

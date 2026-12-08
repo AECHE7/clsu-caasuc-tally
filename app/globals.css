@@ -1870,7 +1870,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.pixel-sprite):not(.pixel-fx):not(.mascot-stage):not(.mascot-shadow):not(.mascot-spark):not(.reveal-rays):not(.reveal-champ-card):not(.reveal-row):not(.conf-px):not(.incoming-call):not(.incoming-pulse-bar):not(.incoming-dot),
+  *:not(.pixel-sprite):not(.pixel-sheet):not(.pixel-fx):not(.mascot-stage):not(.mascot-shadow):not(.mascot-spark):not(.reveal-rays):not(.reveal-champ-card):not(.reveal-row):not(.conf-px):not(.incoming-call):not(.incoming-pulse-bar):not(.incoming-dot),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
@@ -6900,4 +6900,57 @@ button.primary,
   .arcade-result-actions {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* ---------- 4-Frame Stop-Motion Sprite Strip Playback ---------- */
+@keyframes spriteFrames4 {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: calc(var(--sprite-size, 34px) * -4) 0;
+  }
+}
+
+.pixel-sheet {
+  background-repeat: no-repeat;
+  background-size: calc(var(--sprite-size, 34px) * 4) var(--sprite-size, 34px);
+  background-position: 0 0;
+}
+
+.pixel-sheet.sheet-idle {
+  animation: spriteFrames4 0.72s steps(4, end) infinite;
+}
+
+.pixel-sheet.sheet-sprint {
+  animation:
+    spriteFrames4 0.34s steps(4, end) infinite,
+    pixelHop 0.42s ease-in-out infinite;
+}
+
+.pixel-sheet.sheet-celebrate {
+  animation:
+    spriteFrames4 0.48s steps(4, end) infinite,
+    mascotCelebrate 0.78s ease-in-out infinite;
+}
+
+/* Official CAASUC 3 Standing Banner on Shareable Score Card */
+.asc-standing-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--card-accent, #f59e0b) 18%, rgba(15, 23, 42, 0.8));
+  border: 1px solid color-mix(in srgb, var(--card-accent, #f59e0b) 55%, transparent);
+  font-size: 11.5px;
+  color: #f8fafc;
+  text-align: center;
+}
+
+.asc-standing-bar strong {
+  color: #facc15;
 }

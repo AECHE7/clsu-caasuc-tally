@@ -1,9 +1,9 @@
 /**
- * 32-bit retro RPG chibi pixel-art mascot sprites modeled directly on the
+ * 32-bit retro RPG 4-frame stop-motion mascot sprites modeled directly on the
  * 12 CAASUC III RCAF 2026 SUC character illustrations (The Blaze).
- * Transparent 160x160 PNGs served from /public/mascots/{CODE}.png inside an
- * animated character stage with dynamic ground shadow, elemental aura/sparkles,
- * and 12 bespoke per-SUC RPG movement animations.
+ * Transparent 640x160 (4 x 160x160) sprite strips served from
+ * /public/mascots/sheets/{CODE}.png with pure-CSS steps(4) frame-by-frame
+ * playback, dynamic ground shadow, and elemental aura sparkles.
  */
 
 export const MASCOT_MONIKER: Record<string, string> = {
@@ -73,6 +73,7 @@ export default function MascotSprite({
           width: size,
           height: size,
           "--mascot-aura": auraColor,
+          "--sprite-size": `${size}px`,
         } as React.CSSProperties
       }
     >
@@ -83,19 +84,19 @@ export default function MascotSprite({
           <span className="mascot-spark mascot-spark-b" aria-hidden="true" />
         </>
       )}
-      <img
-        src={`/mascots/${upper}.png`}
-        alt={`${upper} ${moniker} mascot`}
-        width={size}
-        height={size}
-        decoding="async"
-        draggable={false}
+      <span
+        role="img"
+        aria-label={`${upper} ${moniker} animated mascot`}
         className={
-          `pixel-sprite anim-${upper.toLowerCase()}` +
+          `pixel-sheet pixel-sprite sheet-${resolvedMode}` +
           (resolvedMode === "sprint" ? " hopping" : "") +
           (resolvedMode === "celebrate" ? " celebrating" : "")
         }
-        style={{ width: size, height: size }}
+        style={{
+          width: size,
+          height: size,
+          backgroundImage: `url(/mascots/sheets/${upper}.png)`,
+        }}
       />
     </span>
   );
