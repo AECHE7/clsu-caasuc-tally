@@ -421,7 +421,12 @@ export default function MascotSprite({
       shapeRendering="crispEdges"
       role="img"
       aria-label={`${upper} ${moniker} pixel mascot`}
-      className={"pixel-sprite" + (hopping ? " hopping" : "") + (className ? ` ${className}` : "")}
+      data-mascot={upper}
+      className={
+        `pixel-sprite anim-${upper.toLowerCase()}` +
+        (hopping ? " hopping" : "") +
+        (className ? ` ${className}` : "")
+      }
       style={{ width: size, height: size }}
     >
       {art.grid.map((row, y) =>
