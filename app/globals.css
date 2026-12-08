@@ -6903,36 +6903,52 @@ button.primary,
 }
 
 
-/* ---------- 4-Frame Stop-Motion Sprite Strip Playback ---------- */
-@keyframes spriteFrames4 {
+/* ---------- 24-Frame (6x4 Grid) GPU Sprite Sheet Playback ---------- */
+@keyframes sheet24Col {
   from {
-    background-position: 0 0;
+    background-position-x: 0;
   }
   to {
-    background-position: calc(var(--sprite-size, 34px) * -4) 0;
+    background-position-x: calc(var(--sprite-size, 34px) * -6);
+  }
+}
+
+@keyframes sheet24Row {
+  from {
+    background-position-y: 0;
+  }
+  to {
+    background-position-y: calc(var(--sprite-size, 34px) * -4);
   }
 }
 
 .pixel-sheet {
   background-repeat: no-repeat;
-  background-size: calc(var(--sprite-size, 34px) * 4) var(--sprite-size, 34px);
+  background-size: calc(var(--sprite-size, 34px) * 6) calc(var(--sprite-size, 34px) * 4);
   background-position: 0 0;
 }
 
+/* 15 FPS silky 24-frame idle loop (1.6s cycle) */
 .pixel-sheet.sheet-idle {
-  animation: spriteFrames4 0.72s steps(4, end) infinite;
+  animation:
+    sheet24Col 0.4s steps(6, end) infinite,
+    sheet24Row 1.6s steps(4, end) infinite;
 }
 
+/* 30 FPS snappy 24-frame sprint loop (0.8s cycle) */
 .pixel-sheet.sheet-sprint {
   animation:
-    spriteFrames4 0.34s steps(4, end) infinite,
+    sheet24Col 0.2s steps(6, end) infinite,
+    sheet24Row 0.8s steps(4, end) infinite,
     pixelHop 0.42s ease-in-out infinite;
 }
 
+/* 24 FPS energetic 24-frame victory loop (1.0s cycle) */
 .pixel-sheet.sheet-celebrate {
   animation:
-    spriteFrames4 0.48s steps(4, end) infinite,
-    mascotCelebrate 0.78s ease-in-out infinite;
+    sheet24Col 0.25s steps(6, end) infinite,
+    sheet24Row 1s steps(4, end) infinite,
+    mascotCelebrate 0.85s ease-in-out infinite;
 }
 
 /* Official CAASUC 3 Standing Banner on Shareable Score Card */

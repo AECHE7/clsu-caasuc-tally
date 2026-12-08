@@ -160,7 +160,7 @@ export default function MascotArcade({
 
   useEffect(() => {
     const img = new Image();
-    img.src = `/mascots/sheets/${profile.school}.png`;
+    img.src = `/mascots/sheets24/${profile.school}.webp`;
     img.onload = () => {
       spriteImgRef.current = img;
     };
@@ -819,14 +819,16 @@ export default function MascotArcade({
       }
       if (spriteImgRef.current) {
         const sheet = spriteImgRef.current;
-        const fps = e.feverTimer > 0 ? 12 : isPlaying ? 8 : 5;
-        const frameIdx = Math.floor((now / 1000) * fps) % 4;
-        const frameW = Math.floor(sheet.naturalWidth / 4) || 160;
-        const frameH = sheet.naturalHeight || 160;
+        const fps = e.feverTimer > 0 ? 24 : isPlaying ? 18 : 12;
+        const frameIdx = Math.floor((now / 1000) * fps) % 24;
+        const col = frameIdx % 6;
+        const row = Math.floor(frameIdx / 6);
+        const frameW = Math.floor(sheet.naturalWidth / 6) || 128;
+        const frameH = Math.floor(sheet.naturalHeight / 4) || 128;
         ctx.drawImage(
           sheet,
-          frameIdx * frameW,
-          0,
+          col * frameW,
+          row * frameH,
           frameW,
           frameH,
           -spriteSize / 2,
