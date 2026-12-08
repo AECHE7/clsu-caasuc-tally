@@ -45,31 +45,26 @@ export default function ArcadePage() {
   return (
     <div className="wrap arcade-page-wrap">
       <header className="arcade-topbar">
-        <div className="arcade-brand">
-          <Link href="/" className="arcade-back-btn">
-            <IconArrowLeft size={14} />
-            <span>Medal Tally</span>
-          </Link>
-          <div className="arcade-title-group">
-            <FestivalLogo height={28} />
-            <div>
-              <h1>CAASUC 3 Fan Arcade</h1>
-              <span className="arcade-subtitle">
-                Play while waiting for official results · Just for fun
-              </span>
-            </div>
-          </div>
+        <Link href="/" className="arcade-back-btn">
+          <IconArrowLeft size={14} />
+          <span>Tally</span>
+        </Link>
+
+        <div className="arcade-title-group">
+          <FestivalLogo height={24} />
+          <h1>Fan Arcade</h1>
         </div>
 
-        {leader && leader.points > 0 && (
+        {leader && leader.points > 0 ? (
           <Link href="/" className="arcade-live-pill" title="View Live Standings">
             <span className="dot" />
-            <IconTrophy size={13} />
+            <IconTrophy size={12} />
             <span>
-              Live #1: <strong>{leader.school}</strong> ({leader.points} pts · {pubCount}/
-              {totalCount})
+              #1 <strong>{leader.school}</strong> · {pubCount}/{totalCount}
             </span>
           </Link>
+        ) : (
+          <span />
         )}
       </header>
 

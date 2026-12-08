@@ -428,3 +428,84 @@ export async function generateShareCardBlob(opts: {
 
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
 }
+
+
+/* ---------- Zero-Asset Retro Chiptune Web Audio SFX ---------- */
+let audioCtx: AudioContext | null = null;
+
+function getAudioCtx(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  if (!audioCtx) audioCtx = new Ctor();
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+export type SfxKind = "jump" | "medal" | "fever" | "hit" | "flip" | "match" | "win";
+
+export function playArcadeSfx(kind: SfxKind, enabled: boolean) {
+  if (!enabled) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const tone = (
+    freq: number,
+    endFreq: number,
+    dur: number,
+    type: OscillatorType = "triangle",
+    delay = 0,
+    gainPeak = 0.09,
+  ) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now + delay);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + delay + dur);
+    }
+    gain.gain.setValueAtTime(0.001, now + delay);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + delay + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + delay);
+    osc.stop(now + delay + dur + 0.02);
+  };
+
+  switch (kind) {
+    case "jump":
+      tone(290, 580, 0.11, "square", 0, 0.05);
+      break;
+    case "medal":
+      tone(660, 880, 0.09, "triangle", 0, 0.08);
+      tone(990, 1180, 0.11, "triangle", 0.06, 0.07);
+      break;
+    case "fever":
+      tone(523, 659, 0.09, "square", 0, 0.06);
+      tone(659, 784, 0.09, "square", 0.07, 0.06);
+      tone(1046, 1318, 0.16, "square", 0.14, 0.07);
+      break;
+    case "hit":
+      tone(210, 75, 0.22, "sawtooth", 0, 0.08);
+      break;
+    case "flip":
+      tone(420, 520, 0.06, "triangle", 0, 0.05);
+      break;
+    case "match":
+      tone(587, 880, 0.1, "triangle", 0, 0.08);
+      tone(880, 1175, 0.14, "triangle", 0.08, 0.08);
+      break;
+    case "win":
+      tone(523, 523, 0.1, "triangle", 0, 0.08);
+      tone(659, 659, 0.1, "triangle", 0.09, 0.08);
+      tone(784, 784, 0.1, "triangle", 0.18, 0.08);
+      tone(1046, 1046, 0.24, "triangle", 0.27, 0.09);
+      break;
+  }
+}
