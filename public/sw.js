@@ -3,8 +3,8 @@
 // - Network-First with Cache Fallback for public pages & /api/standings
 // - Never caches /encode, /admin, or write APIs
 
-const STATIC_CACHE = "caasuc3-static-v2";
-const DATA_CACHE = "caasuc3-data-v2";
+const STATIC_CACHE = "caasuc3-static-v3";
+const DATA_CACHE = "caasuc3-data-v3";
 
 const PRECACHE_URLS = [
   "/",
@@ -75,9 +75,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static logos & venue map: Cache-First with background refresh
+  // Static logos, 32-bit mascots & venue map: Cache-First with background refresh
   if (
     url.pathname.startsWith("/logos/") ||
+    url.pathname.startsWith("/mascots/") ||
     url.pathname === "/neust-venue-map.jpg" ||
     url.pathname === "/icon.png"
   ) {

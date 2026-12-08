@@ -4879,13 +4879,15 @@ button.primary,
   color: var(--ink);
 }
 
-/* ---------- 16x16 Pixel-Art SUC Mascot Sprites ---------- */
+/* ---------- 32-Bit Retro RPG Pixel-Art SUC Mascot Sprites ---------- */
 .pixel-sprite {
   flex: none;
   display: inline-block;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+  object-fit: contain;
+  image-rendering: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.34));
 }
 
 @keyframes pixelHop {
