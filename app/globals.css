@@ -6921,27 +6921,31 @@ button.primary,
   background-position: 0 0;
 }
 
-/* 24 FPS silky-smooth 24-frame idle loop (1.0s cycle) */
+/* 8-pose 24-frame idle loop (2.4s = 10 FPS — every signature action pose reads clearly!) */
 .pixel-sheet.sheet-idle {
   animation:
-    sheet24Col 0.25s steps(6, end) infinite,
-    sheet24Row 1s steps(4, end) infinite;
+    sheet24Col 0.6s steps(6, end) infinite,
+    sheet24Row 2.4s steps(4, end) infinite;
 }
 
-/* 35 FPS snappy 24-frame sprint loop (0.68s cycle) */
+/* 8-pose 24-frame sprint loop (1.12s = 21.4 FPS — high-energy dash!) */
 .pixel-sheet.sheet-sprint {
   animation:
-    sheet24Col 0.17s steps(6, end) infinite,
-    sheet24Row 0.68s steps(4, end) infinite,
+    sheet24Col 0.28s steps(6, end) infinite,
+    sheet24Row 1.12s steps(4, end) infinite,
     pixelHop 0.42s ease-in-out infinite;
 }
 
-/* 30 FPS energetic 24-frame victory loop (0.8s cycle) */
+/* 8-pose 24-frame victory loop (1.6s = 15 FPS — energetic celebration!) */
 .pixel-sheet.sheet-celebrate {
   animation:
-    sheet24Col 0.2s steps(6, end) infinite,
-    sheet24Row 0.8s steps(4, end) infinite,
+    sheet24Col 0.4s steps(6, end) infinite,
+    sheet24Row 1.6s steps(4, end) infinite,
     mascotCelebrate 0.9s ease-in-out infinite;
+}
+
+.mascot-stage.cheering {
+  transform: translateY(-6px) scale(1.18);
 }
 
 /* Official CAASUC 3 Standing Banner on Shareable Score Card */
