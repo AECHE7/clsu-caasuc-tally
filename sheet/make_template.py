@@ -1,18 +1,37 @@
 """Builds CAASUC-3-RCAF-2026-Tally.xlsx — upload to Google Drive and open
-with Google Sheets, which converts it to a native Sheet keeping all four tabs,
-the dropdowns and the QA formulas."""
+with Google Sheets, which converts it to a native Sheet keeping all tabs,
+dropdowns, conditional formatting, live category/points previews, and QA formulas."""
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.formatting.rule import FormulaRule
 from openpyxl.utils import get_column_letter
 
-HEAD_FILL = PatternFill("solid", fgColor="1F2A33")
+# CLSU & CAASUC 3 Brand Palette
+CLSU_GREEN = "0B4F2A"
+CLSU_GREEN_DARK = "07361C"
+CLSU_GOLD = "E5B84B"
+MINT_SOFT = "F2F8F4"
+PUBLISHED_BG = "DCFCE7"
+PUBLISHED_FG = "14532D"
+ERROR_BG = "FEE2E2"
+ERROR_FG = "991B1B"
+PREVIEW_HEAD = "14532D"
+PREVIEW_BG = "F8FAFC"
+
+HEAD_FILL = PatternFill("solid", fgColor=CLSU_GREEN)
 HEAD_FONT = Font(bold=True, color="FFFFFF", size=11)
-NOTE_FONT = Font(italic=True, color="7A858E", size=10)
+PREVIEW_HEAD_FILL = PatternFill("solid", fgColor=PREVIEW_HEAD)
+PREVIEW_HEAD_FONT = Font(bold=True, color=CLSU_GOLD, size=11)
+ZEBRA_FILL = PatternFill("solid", fgColor=MINT_SOFT)
+PREVIEW_FILL = PatternFill("solid", fgColor=PREVIEW_BG)
+NOTE_FONT = Font(italic=True, color="4B5563", size=10)
+TITLE_FONT = Font(bold=True, color=CLSU_GREEN_DARK, size=14)
+SUB_FONT = Font(bold=True, color=CLSU_GREEN, size=11)
+GOLD_BORDER = Border(bottom=Side(style="medium", color=CLSU_GOLD))
 
 SCHOOLS = [
     ("ASCOT", "Aurora State College of Technology", "ASCOT"),
-    ("BULSU", "Bulacan State University", "BulSU"),
     ("BASC", "Bulacan Agricultural State College", "BASC"),
     ("BPSU", "Bataan Peninsula State University", "BPSU"),
     ("CLSU", "Central Luzon State University", "CLSU"),
@@ -65,29 +84,39 @@ COMPETITIONS = [
     ("Special Category", "Mr. and Ms. CAASUC 3 Coronation Night", "Dec 9, 5:00 PM - Closed Gym", ""),
 ]
 
-def head(ws, cols, widths):
+
+def head(ws, cols, widths, preview_from=None):
+    ws.row_dimensions[1].height = 28
     for i, (c, w) in enumerate(zip(cols, widths), start=1):
         cell = ws.cell(row=1, column=i, value=c)
-        cell.fill, cell.font = HEAD_FILL, HEAD_FONT
+        if preview_from and i >= preview_from:
+            cell.fill, cell.font = PREVIEW_HEAD_FILL, PREVIEW_HEAD_FONT
+        else:
+            cell.fill, cell.font = HEAD_FILL, HEAD_FONT
+        cell.border = GOLD_BORDER
         cell.alignment = Alignment(vertical="center")
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = "A2"
+
 
 wb = Workbook()
 
 # ---------------- SCHOOLS ----------------
 ws = wb.active
 ws.title = "SCHOOLS"
-head(ws, ["code", "name", "short", "logo_url"], [12, 52, 12, 34])
+head(ws, ["code", "name", "short", "logo_url"], [12, 54, 12, 34])
 for r, (code, name, short) in enumerate(SCHOOLS, start=2):
-    ws.cell(row=r, column=1, value=code)
+    ws.cell(row=r, column=1, value=code).font = Font(bold=True, color=CLSU_GREEN_DARK)
     ws.cell(row=r, column=2, value=name)
     ws.cell(row=r, column=3, value=short)
+    if r % 2 == 1:
+        for col in range(1, 5):
+            ws.cell(row=r, column=col).fill = ZEBRA_FILL
 
 # ---------------- COMPETITIONS ----------------
 ws = wb.create_sheet("COMPETITIONS")
 head(ws, ["id", "cluster", "name", "schedule", "status", "scale", "participants"],
-     [8, 18, 46, 44, 12, 10, 30])
+     [8, 18, 48, 44, 12, 10, 30])
 for r, (cluster, name, sched, scale) in enumerate(COMPETITIONS, start=2):
     ws.cell(row=r, column=1, value=f"C{r-1:03d}")
     ws.cell(row=r, column=2, value=cluster)
@@ -95,9 +124,12 @@ for r, (cluster, name, sched, scale) in enumerate(COMPETITIONS, start=2):
     ws.cell(row=r, column=4, value=sched)
     ws.cell(row=r, column=5, value="pending")
     ws.cell(row=r, column=6, value=scale)
-    # ALL = every school in SCHOOLS competed. Replace with a comma-separated
-    # list of codes for events where only some SUCs entered.
-    ws.cell(row=r, column=7, value="ALL")
+    # Talent competition has no participation points in the manual.
+    ws.cell(row=r, column=7, value="" if scale == "talent" else "ALL")
+    if r % 2 == 1:
+        for col in range(1, 8):
+            ws.cell(row=r, column=col).fill = ZEBRA_FILL
+
 ws.cell(row=len(COMPETITIONS) + 3, column=3,
         value='scale: leave blank for 10/8/6/4/2. Only the talent competition uses '
               '"talent" (5/4/3/2/1).').font = NOTE_FONT
@@ -108,13 +140,30 @@ ws.cell(row=len(COMPETITIONS) + 4, column=3,
 
 # ---------------- RESULTS ----------------
 ws = wb.create_sheet("RESULTS")
-head(ws, ["timestamp", "competition", "school", "rank", "entry", "published",
-          "entered_by", "form_no", "points_override"],
-     [18, 46, 12, 9, 30, 12, 16, 12, 16])
+head(
+    ws,
+    [
+        "timestamp",
+        "competition",
+        "school",
+        "rank",
+        "entry_or_title",
+        "published",
+        "entered_by",
+        "form_no",
+        "points_override",
+        "category_preview (auto)",
+        "points_preview (auto)",
+    ],
+    [19, 46, 12, 8, 34, 12, 16, 12, 16, 20, 20],
+    preview_from=10,
+)
 
 LAST = 600
+COMP_END = len(COMPETITIONS) + 1
+
 dv_comp = DataValidation(
-    type="list", formula1=f"=COMPETITIONS!$C$2:$C${len(COMPETITIONS)+1}",
+    type="list", formula1=f"=COMPETITIONS!$C$2:$C${COMP_END}",
     allow_blank=True, showErrorMessage=True,
     errorTitle="Not a listed competition",
     error="Pick from the COMPETITIONS tab.")
@@ -138,10 +187,51 @@ for dv, col in ((dv_comp, "B"), (dv_school, "C"), (dv_rank, "D"), (dv_pub, "F"))
 
 for r in range(2, LAST + 1):
     ws.cell(row=r, column=6, value=False)
+    # Column J: live Category/Cluster lookup from COMPETITIONS
+    c_cat = ws.cell(
+        row=r,
+        column=10,
+        value=f'=IF(B{r}="","",IFERROR(INDEX(COMPETITIONS!$B$2:$B${COMP_END},MATCH(B{r},COMPETITIONS!$C$2:$C${COMP_END},0)),"Not listed"))',
+    )
+    c_cat.fill = PREVIEW_FILL
+    c_cat.font = Font(color="374151", size=10)
+    # Column K: live Points preview (respects points_override, talent scale, and default 10/8/6/4/2/1)
+    c_pts = ws.cell(
+        row=r,
+        column=11,
+        value=(
+            f'=IF(OR(B{r}="",D{r}=""),"",'
+            f'IF(I{r}<>"",I{r},'
+            f'IF(IFERROR(INDEX(COMPETITIONS!$F$2:$F${COMP_END},MATCH(B{r},COMPETITIONS!$C$2:$C${COMP_END},0)),"")="talent",'
+            f'IF(D{r}<=5,6-D{r},0),'
+            f'IF(D{r}<=5,12-2*D{r},IF(D{r}<=13,1,0)))))'
+        ),
+    )
+    c_pts.fill = PREVIEW_FILL
+    c_pts.font = Font(bold=True, color=CLSU_GREEN_DARK, size=10)
+    c_pts.alignment = Alignment(horizontal="right")
+
+# Conditional formatting: highlight published rows in soft green, incomplete rows in soft red
+ws.conditional_formatting.add(
+    f"A2:I{LAST}",
+    FormulaRule(
+        formula=["$F2=TRUE"],
+        fill=PatternFill("solid", fgColor=PUBLISHED_BG),
+        font=Font(color=PUBLISHED_FG),
+    ),
+)
+ws.conditional_formatting.add(
+    f"A2:I{LAST}",
+    FormulaRule(
+        formula=['AND($B2<>"",OR($C2="",$D2=""))'],
+        fill=PatternFill("solid", fgColor=ERROR_BG),
+        font=Font(color=ERROR_FG),
+    ),
+)
 
 # ---------------- QA ----------------
 ws = wb.create_sheet("QA")
-head(ws, ["check", "count", "what it means"], [38, 10, 68])
+head(ws, ["check", "count", "what it means"], [38, 12, 72])
 rows = [
     ("Rows entered", f'=COUNTA(RESULTS!B2:B{LAST})',
      "Total non-empty result rows."),
@@ -156,15 +246,52 @@ rows = [
      "Same school twice in one competition. Confirm with the committee whether that is legal."),
 ]
 for r, (label, formula, meaning) in enumerate(rows, start=2):
-    ws.cell(row=r, column=1, value=label)
-    ws.cell(row=r, column=2, value=formula)
+    ws.cell(row=r, column=1, value=label).font = Font(bold=True)
+    c_val = ws.cell(row=r, column=2, value=formula)
+    c_val.alignment = Alignment(horizontal="right")
+    c_val.font = Font(bold=True, color=CLSU_GREEN_DARK)
     ws.cell(row=r, column=3, value=meaning)
+    if r % 2 == 1:
+        for col in range(1, 4):
+            ws.cell(row=r, column=col).fill = ZEBRA_FILL
+
 ws.cell(row=len(rows) + 3, column=1,
         value="Anything above zero in the blank/duplicate rows needs fixing before those "
               "results are published. /admin shows the exact spreadsheet row numbers.").font = NOTE_FONT
+
+# ---------------- HOW_TO_ENCODE ----------------
+ws = wb.create_sheet("HOW_TO_ENCODE")
+ws.column_dimensions["A"].width = 24
+ws.column_dimensions["B"].width = 84
+ws["A1"] = "CAASUC 3 RCAF 2026 — Tabulator Quick Guide"
+ws["A1"].font = TITLE_FONT
+ws["A2"] = "CLSU × CAASUC Region 3 Live Medal Tally · How to enter Category, Points & Titles Won"
+ws["A2"].font = SUB_FONT
+
+guide = [
+    ("Column A (timestamp)", "Auto-filled by Apps Script when you enter a row or tick published. Do not type manually."),
+    ("Column B (competition)", "Pick the event from the dropdown. Its Category/Cluster (Dance, Music, etc.) is automatically shown in Column J."),
+    ("Column C (school)", "Pick the 3–5 letter SUC code from the dropdown (e.g., CLSU, NEUST, TSU)."),
+    ("Column D (rank)", "Pick 1 to 13. Points are calculated automatically in Column K: 1st=10, 2nd=8, 3rd=6, 4th=4, 5th=2, 6th–13th=1 (Talent: 5/4/3/2/1)."),
+    ("Column E (entry_or_title)", "Type the contestant/group name or title won (e.g., 'CLSU Rondalla Dancers' or 'Best in Talent — Maria Santos')."),
+    ("Column F (published)", "Tick TRUE only after verifying the signed tabulation sheet. Unticked rows stay hidden from the public board."),
+    ("Column G & H", "Internal audit: encoder name/initials (entered_by) and official tabulation form number (form_no). Never shown publicly."),
+    ("Column I (points_override)", "Leave blank for normal events. Enter a number ONLY for special/minor awards that use custom points."),
+    ("Column J & K (previews)", "Read-only auto-preview columns showing the Category and Points. Do not overwrite these formulas."),
+    ("Important Rule", "NEVER sort a single column in RESULTS! Always sort whole rows, or do not sort at all."),
+]
+for idx, (col_name, desc) in enumerate(guide, start=4):
+    c1 = ws.cell(row=idx, column=1, value=col_name)
+    c1.font = Font(bold=True, color=CLSU_GREEN_DARK)
+    c2 = ws.cell(row=idx, column=2, value=desc)
+    c2.alignment = Alignment(wrap_text=True)
+    if idx % 2 == 0:
+        c1.fill = ZEBRA_FILL
+        c2.fill = ZEBRA_FILL
 
 wb.save("sheet/CAASUC-3-RCAF-2026-Tally.xlsx")
 print("wrote sheet/CAASUC-3-RCAF-2026-Tally.xlsx")
 print(f"  SCHOOLS: {len(SCHOOLS)} rows")
 print(f"  COMPETITIONS: {len(COMPETITIONS)} official 2026 events")
-print(f"  RESULTS: dropdowns on B, C, D, F down to row {LAST}")
+print(f"  RESULTS: dropdowns, conditional formatting, and J/K live previews down to row {LAST}")
+print("  HOW_TO_ENCODE: added tabulator quick guide")

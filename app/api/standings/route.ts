@@ -17,7 +17,7 @@ let lastGood: { body: string; at: number } | null = null;
 let inFlight: Promise<string> | null = null;
 
 async function build(): Promise<string> {
-  const { schools, rows, warnings, counts, sourceUpdatedAt, pollMs } = await readSheet();
+  const { schools, competitions, rows, news, warnings, counts, sourceUpdatedAt, pollMs } = await readSheet();
   return JSON.stringify({
     ok: true,
     // When the sheet was read, not when this JSON was assembled — the client
@@ -27,6 +27,9 @@ async function build(): Promise<string> {
     pollMs,
     standings: buildStandings(rows, schools),
     results: buildResults(rows, schools),
+    competitions,
+    news: news.filter((n) => n.published),
+    totalCompetitions: competitions.length,
     // Only the published count. Publishing "18 results are decided but
     // withheld" would be a small but real leak before an awarding ceremony.
     counts: { published: counts.published },

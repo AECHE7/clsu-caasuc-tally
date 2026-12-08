@@ -10,21 +10,10 @@ type ScriptPayload = {
   schools?: unknown[][];
   competitions?: unknown[][];
   results?: unknown[][];
+  news?: unknown[][];
 };
 
-async function fetchFromScript(mode: "public" | "admin"): Promise<ScriptPayload> {
-  const base = process.env.APPS_SCRIPT_URL;
-  const token =
-    mode === "admin"
-      ? process.env.APPS_SCRIPT_ADMIN_TOKEN || process.env.APPS_SCRIPT_TOKEN
-      : process.env.APPS_SCRIPT_TOKEN;
-  if (!base) throw new Error("APPS_SCRIPT_URL is not set");
-  if (!token) throw new Error("APPS_SCRIPT_TOKEN is not set");
-
-  const url = new URL(base);
-  url.searchParams.set("token", token);
-  if (mode === "admin") url.searchParams.set("mode", "admin");
-
+async function fetchOnce(url: URL): Promise<ScriptPayload> {
   const res = await fetch(url, {
     // Apps Script answers from script.google.com and redirects the payload to
     // script.googleusercontent.com, so redirects must be followed.
@@ -50,6 +39,31 @@ async function fetchFromScript(mode: "public" | "admin"): Promise<ScriptPayload>
   return json;
 }
 
+async function fetchFromScript(mode: "public" | "admin"): Promise<ScriptPayload> {
+  const base = process.env.APPS_SCRIPT_URL;
+  const token =
+    mode === "admin"
+      ? process.env.APPS_SCRIPT_ADMIN_TOKEN || process.env.APPS_SCRIPT_TOKEN
+      : process.env.APPS_SCRIPT_TOKEN;
+  if (!base) throw new Error("APPS_SCRIPT_URL is not set");
+  if (!token) throw new Error("APPS_SCRIPT_TOKEN is not set");
+
+  const url = new URL(base);
+  url.searchParams.set("token", token);
+  if (mode === "admin") url.searchParams.set("mode", "admin");
+
+  try {
+    return await fetchOnce(url);
+  } catch (err) {
+    // Retry once on transient network/timeout/5xx cold-start blips
+    const msg = err instanceof Error ? err.message : "";
+    const isAuthOrConfig = msg.includes("Apps Script:") || msg.includes("did not return JSON");
+    if (isAuthOrConfig) throw err;
+    await new Promise((r) => setTimeout(r, 450));
+    return fetchOnce(url);
+  }
+}
+
 
 
 /** Reads the live sheet through Apps Script. Server-side only. */
@@ -66,6 +80,7 @@ export async function readSheet(
       payload.schools ?? [],
       payload.competitions ?? [],
       payload.results ?? [],
+      payload.news ?? [],
     ),
     sourceUpdatedAt: payload.updatedAt ?? null,
     pollMs: typeof payload.pollMs === "number" ? payload.pollMs : null,

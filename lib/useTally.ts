@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Standing, CompetitionResult } from "./standings";
+import type { CompetitionMeta, NewsItem } from "./sheets";
 
 export type Tally = {
   ok: true;
@@ -9,6 +10,9 @@ export type Tally = {
   eventName: string;
   standings: Standing[];
   results: CompetitionResult[];
+  competitions?: CompetitionMeta[];
+  news?: NewsItem[];
+  totalCompetitions?: number;
   counts: { published: number };
   warningCount: number;
   pollMs: number | null;
@@ -18,11 +22,13 @@ type State = {
   data: Tally | null;
   error: string | null;
   paused: boolean;
+  offline: boolean;
   fetchedAt: number | null;
 };
 
 /** Idle cut-off: stop polling after this long with no interaction. */
 const IDLE_MS = 15 * 60 * 1000;
+const CACHE_KEY = "caasuc-tally-cache-v1";
 
 /**
  * Polls /api/standings while the tab is visible and the viewer is not idle.
@@ -37,6 +43,7 @@ export function useTally(baseIntervalMs = 30_000) {
     data: null,
     error: null,
     paused: false,
+    offline: false,
     fetchedAt: null,
   });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -54,6 +61,10 @@ export function useTally(baseIntervalMs = 30_000) {
   );
 
   const poll = useCallback(async () => {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setState((s) => ({ ...s, offline: true, error: "Device is offline" }));
+      return;
+    }
     try {
       // No `cache: "no-store"` on purpose. The response carries
       // `Cache-Control: public, max-age=90`, so a poll inside that window is
@@ -65,10 +76,20 @@ export function useTally(baseIntervalMs = 30_000) {
       if (!("ok" in json) || json.ok !== true) {
         throw new Error("error" in json ? json.error : "Bad payload");
       }
+      try {
+        window.localStorage.setItem(CACHE_KEY, JSON.stringify(json));
+      } catch {
+        // Ignore storage quota or private mode errors
+      }
       // Keep the last good data on screen; only replace it on success.
-      setState((s) => ({ ...s, data: json, error: null, fetchedAt: Date.now() }));
+      setState((s) => ({ ...s, data: json, error: null, offline: false, fetchedAt: Date.now() }));
     } catch (e) {
-      setState((s) => ({ ...s, error: e instanceof Error ? e.message : "Network error" }));
+      const isOff = typeof navigator !== "undefined" && navigator.onLine === false;
+      setState((s) => ({
+        ...s,
+        offline: isOff,
+        error: e instanceof Error ? e.message : "Network error",
+      }));
     }
   }, []);
 
@@ -95,7 +116,31 @@ export function useTally(baseIntervalMs = 30_000) {
     schedule();
   }, [poll, schedule]);
 
+  const retry = useCallback(() => {
+    lastActive.current = Date.now();
+    setState((s) => ({ ...s, paused: false }));
+    void poll();
+    schedule();
+  }, [poll, schedule]);
+
   useEffect(() => {
+    // Hydrate last good snapshot immediately for spotty venue Wi-Fi
+    try {
+      const raw = window.localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as Tally;
+        if (cached && cached.ok === true && Array.isArray(cached.standings)) {
+          setState((s) => (s.data ? s : { ...s, data: cached }));
+        }
+      }
+    } catch {
+      // ignore invalid cache
+    }
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setState((s) => ({ ...s, offline: true }));
+    }
+
     void poll();
     schedule();
 
@@ -108,19 +153,32 @@ export function useTally(baseIntervalMs = 30_000) {
         void poll(); // refresh immediately when the viewer comes back
       }
     };
+    const onOffline = () => {
+      setState((s) => ({ ...s, offline: true, error: "Device is offline" }));
+    };
+    const onOnline = () => {
+      touch();
+      setState((s) => ({ ...s, offline: false, error: null }));
+      void poll();
+      schedule();
+    };
 
     const events: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "scroll", "focus"];
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       if (timer.current) clearTimeout(timer.current);
       events.forEach((e) => window.removeEventListener(e, touch));
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [poll, schedule]);
 
-  return { ...state, resume };
+  return { ...state, resume, retry };
 }
 
 /**

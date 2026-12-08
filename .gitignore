@@ -1,6 +1,17 @@
 node_modules
 .next
+.vercel
 .env
-.env.local
+.env.*
+!.env.example
 *.tsbuildinfo
 next-env.d.ts
+
+# Internal staff PDFs (contain operational credentials — distribute privately)
+CAASUC-3-Staff-Guide.pdf
+public/CAASUC-3-Staff-Guide.pdf
+
+# Large local design/reference bundles
+CAASUC-3-logos/
+CAASUC 3 RCAF 2026 — Brand & Tally Design System/
+CAASUC 3 Tally — Wireframes & Hi-Fi Screens.pdf

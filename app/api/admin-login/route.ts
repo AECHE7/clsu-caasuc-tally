@@ -1,29 +1,67 @@
+import {
+  clearLoginFailures,
+  getClientIp,
+  isRateLimited,
+  recordLoginFailure,
+  safeEqual,
+} from "@/lib/auth.server";
+
 export const runtime = "nodejs";
 
 /**
- * Minimal gate for /admin. Compares a posted passphrase against ADMIN_KEY and
- * sets an httpOnly cookie. Deliberately not a user system: there is one
- * shared key and a handful of trusted people.
+ * Auth gate for /admin and /encode.
+ * - /admin requires ADMIN_KEY (sets `admin` cookie).
+ * - /encode accepts STAFF_KEY (sets `staff` cookie) or ADMIN_KEY (sets `admin` cookie).
+ * Includes timing-safe comparison and per-IP brute-force throttling.
  */
 export async function POST(req: Request) {
-  const form = await req.formData();
-  const key = String(form.get("key") ?? "");
-  const expected = process.env.ADMIN_KEY ?? "";
-
   const url = new URL(req.url);
-  if (!expected || key !== expected) {
-    return Response.redirect(new URL("/admin?bad=1", url.origin), 303);
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return Response.json({ ok: false, error: "Invalid form submission" }, { status: 400 });
   }
 
+  const rawNext = String(form.get("next") ?? "/admin");
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/admin";
+
+  const ip = getClientIp(req);
+  if (isRateLimited(ip)) {
+    return Response.redirect(new URL(`${next}?bad=rate`, url.origin), 303);
+  }
+
+  const key = String(form.get("key") ?? "").trim();
+  const adminKey = process.env.ADMIN_KEY ?? "";
+  const staffKey = process.env.STAFF_KEY ?? "";
+  const isEncode = next.startsWith("/encode");
+
+  const matchedAdmin = adminKey !== "" && safeEqual(key, adminKey);
+  const matchedStaff = isEncode && staffKey !== "" && safeEqual(key, staffKey);
+
+  if (!matchedAdmin && !matchedStaff) {
+    recordLoginFailure(ip);
+    return Response.redirect(new URL(`${next}?bad=1`, url.origin), 303);
+  }
+
+  clearLoginFailures(ip);
+
+  const secure = url.protocol === "https:" ? "; Secure" : "";
   const res = new Response(null, {
     status: 303,
-    headers: { Location: new URL("/admin", url.origin).toString() },
+    headers: { Location: new URL(next, url.origin).toString() },
   });
-  res.headers.append(
-    "Set-Cookie",
-    `admin=${encodeURIComponent(expected)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=43200${
-      url.protocol === "https:" ? "; Secure" : ""
-    }`,
-  );
+
+  if (matchedAdmin) {
+    res.headers.append(
+      "Set-Cookie",
+      `admin=${encodeURIComponent(adminKey)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=43200${secure}`,
+    );
+  } else if (matchedStaff) {
+    res.headers.append(
+      "Set-Cookie",
+      `staff=${encodeURIComponent(staffKey)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=43200${secure}`,
+    );
+  }
   return res;
 }

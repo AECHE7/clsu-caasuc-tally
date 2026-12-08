@@ -3,12 +3,11 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useTally, asOf, ago, ageMs } from "@/lib/useTally";
+import BrandLogo from "@/components/BrandLogo";
+import FestivalLogo from "@/components/FestivalLogo";
 import StandingsTable from "@/components/StandingsTable";
 
-/** Anything older than this is not "Live", whatever the fetch said. */
 const STALE_AFTER_MS = 150_000;
-
-/** A silent render freeze on a projector lasts all night. Reload periodically. */
 const RELOAD_EVERY_MS = 30 * 60 * 1000;
 
 export default function Display() {
@@ -41,18 +40,25 @@ export default function Display() {
   return (
     <div className="display">
       <div className="d-top">
-        <div>
-          <div className="eyebrow">Regional Culture and the Arts Festival</div>
-          <h1>{data?.eventName ?? "CAASUC 3 RCAF 2026"} — Medal Tally</h1>
-          <div className="meta">
-            <span className={"badge" + (stale ? " stale" : "")}>
-              <span className="dot" />
-              {stale ? "Reconnecting" : "Live"}
-            </span>
-            <span>
-              {asOf(data?.updatedAt)} · {ago(data?.updatedAt)}
-            </span>
-            <span>Unofficial — official results are the signed tabulation sheets</span>
+        <div className="brand-lockup" style={{ alignItems: "center" }}>
+          <div className="dual-brand-marks">
+            <FestivalLogo height={68} />
+            <span className="brand-divider" aria-hidden="true" />
+            <BrandLogo size={50} variant="3d" />
+          </div>
+          <div>
+            <div className="eyebrow">Regional Culture and the Arts Festival</div>
+            <h1>{data?.eventName ?? "CAASUC 3 RCAF 2026"} — Medal Tally</h1>
+            <div className="meta">
+              <span className={"badge" + (stale ? " stale" : "")}>
+                <span className="dot" />
+                {stale ? "Reconnecting" : "Live"}
+              </span>
+              <span>
+                {asOf(data?.updatedAt)} · {ago(data?.updatedAt)}
+              </span>
+              <span>Unofficial — official results are the signed tabulation sheets</span>
+            </div>
           </div>
         </div>
         {qr && (
@@ -64,7 +70,7 @@ export default function Display() {
         )}
       </div>
 
-      {data ? <StandingsTable rows={data.standings} /> : <p className="sub">Loading…</p>}
+      {data ? <StandingsTable rows={data.standings} compact /> : <p className="sub">Loading…</p>}
 
       {latest.length > 0 && (
         <div className="ticker">

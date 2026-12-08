@@ -24,9 +24,29 @@ type ScriptPayload = {
   results?: unknown[][];
 };
 
+export type CompetitionMeta = {
+  name: string;
+  cluster: string;
+  scale: Scale;
+  schedule: string;
+};
+
+export type NewsItem = {
+  rowNumber?: number;
+  at: string | null;
+  title: string;
+  summary: string;
+  url: string | null;
+  imageUrl: string | null;
+  source: string;
+  published: boolean;
+};
+
 export type SheetData = {
   schools: School[];
+  competitions: CompetitionMeta[];
   rows: ResultRow[];
+  news: NewsItem[];
   warnings: string[];
   counts: { published: number };
 };
@@ -35,21 +55,30 @@ export function parseSheet(
   schoolRows: unknown[][],
   competitionRows: unknown[][],
   resultRows: unknown[][],
+  newsRows: unknown[][] = [],
 ): SheetData {
 
   const schools: School[] = schoolRows
-    .map((r) => ({ code: norm(r[0]), name: text(r[1]) || norm(r[0]) }))
+    .map((r) => ({
+      code: norm(r[0]),
+      name: text(r[1]) || norm(r[0]),
+      logoUrl: text(r[3]) || null,
+    }))
     .filter((s) => s.code);
   const valid = new Set(schools.map((s) => s.code));
 
-  // competition name -> { cluster, scale }
+  // competition name -> { cluster, scale, participants }
+  const competitions: CompetitionMeta[] = [];
   const compOf = new Map<
     string,
     { name: string; cluster: string; scale: Scale; participants: string[] }
   >();
   for (const c of competitionRows) {
+    const id = text(c[0]);
     const name = text(c[2]);
     if (!name) continue;
+    const cluster = text(c[1]) || "Uncategorised";
+    const schedule = text(c[3]);
     const scale: Scale = norm(c[5]) === "TALENT" ? "talent" : "default";
     const raw = norm(c[6]);
     const participants =
@@ -60,10 +89,14 @@ export function parseSheet(
           : [];
     compOf.set(name.toUpperCase(), {
       name,
-      cluster: text(c[1]) || "Uncategorised",
+      cluster,
       scale,
       participants,
     });
+    // Skip footer note rows that have no competition ID in column A
+    if (id) {
+      competitions.push({ name, cluster, scale, schedule });
+    }
   }
 
   const warnings: string[] = [];
@@ -122,6 +155,7 @@ export function parseSheet(
     if (isPublished) published++;
     const meta = compOf.get(competition.toUpperCase());
     rows.push({
+      rowNumber: line,
       competition,
       cluster: meta?.cluster ?? "Uncategorised",
       scale: meta?.scale ?? "default",
@@ -153,6 +187,9 @@ export function parseSheet(
 
   for (const [k, meta] of compOf) {
     if (!meta.participants.length) continue;
+    // The manual grants participation points under the main scale only, not
+    // the talent competition. Skip deriving rank-6 rows so Part. counts stay accurate.
+    if (meta.scale === "talent") continue;
     // Only award participation once the competition has a published result;
     // otherwise an unscored event would hand every school a point.
     if (!publishedComps.has(k)) continue;
@@ -179,5 +216,23 @@ export function parseSheet(
     }
   }
 
-  return { schools, rows, warnings, counts: { published } };
+  const news: NewsItem[] = [];
+  for (let i = 0; i < newsRows.length; i++) {
+    const n = newsRows[i];
+    const title = text(n?.[1]);
+    if (!title) continue;
+    news.push({
+      rowNumber: i + 2,
+      at: text(n?.[0]) || null,
+      title,
+      summary: text(n?.[2]),
+      url: text(n?.[3]) || null,
+      imageUrl: text(n?.[4]) || null,
+      source: text(n?.[5]) || "The CLSU Collegian",
+      published: bool(n?.[6]),
+    });
+  }
+  news.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+
+  return { schools, competitions, rows, news, warnings, counts: { published } };
 }

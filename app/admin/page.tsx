@@ -1,7 +1,15 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { checkAuthCookies } from "@/lib/auth.server";
 import { readSheet } from "@/lib/sheets.server";
+import BrandLogo from "@/components/BrandLogo";
+import StaffLoginCard from "@/components/StaffLoginCard";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "Restricted QA · CAASUC 3 RCAF 2026",
+  robots: { index: false, follow: false },
+};
 
 export default async function Admin({
   searchParams,
@@ -10,27 +18,18 @@ export default async function Admin({
 }) {
   const { bad } = await searchParams;
   const store = await cookies();
-  const expected = process.env.ADMIN_KEY ?? "";
-  const authed = expected !== "" && store.get("admin")?.value === expected;
+  const { isAdmin: authed } = checkAuthCookies(store);
 
   if (!authed) {
     return (
-      <div className="wrap" style={{ maxWidth: 420 }}>
-        <header className="masthead">
-          <div className="eyebrow">Restricted</div>
-          <h1>Tabulation checks</h1>
-        </header>
-        {bad && <div className="notice">That passphrase was not accepted.</div>}
-        <form method="post" action="/api/admin-login">
-          <p className="sub">Enter the admin passphrase.</p>
-          <input type="password" name="key" autoFocus />
-          <p>
-            <button type="submit" style={{ marginTop: 12 }}>
-              Open
-            </button>
-          </p>
-        </form>
-      </div>
+      <StaffLoginCard
+        nextPath="/admin"
+        eyebrow="CAASUC 3 RCAF 2026 · Restricted"
+        title="Tabulation QA Sign-In"
+        subtitle="Enter the admin passphrase to inspect unpublished rows and spreadsheet QA warnings."
+        buttonLabel="Open Tabulation QA →"
+        bad={bad ?? false}
+      />
     );
   }
 
@@ -48,23 +47,58 @@ export default async function Admin({
   return (
     <div className="wrap">
       <header className="masthead">
-        <div className="eyebrow">Restricted</div>
-        <h1>Tabulation checks</h1>
-        <div className="meta">
-          <span>{counts.published} published rows</span>
+        <div className="masthead-top">
+          <div className="brand-lockup">
+            <BrandLogo size={46} />
+            <div>
+              <div className="eyebrow">CAASUC 3 · Restricted</div>
+              <h1>Tabulation checks</h1>
+            </div>
+          </div>
+          <div className="header-actions">
+            <a className="icon-btn" href="/api/admin-export" download>
+              Export CSV ↓
+            </a>
+            <a className="icon-btn" href="/api/health" target="_blank" rel="noopener noreferrer">
+              Health check ↗
+            </a>
+            <a className="icon-btn" href="/guide">
+              Staff guide &amp; PDF
+            </a>
+            <a className="icon-btn" href="/encode">
+              Encode results
+            </a>
+            <a className="icon-btn" href="/">
+              Public board →
+            </a>
+            <form method="post" action="/api/admin-logout" style={{ margin: 0 }}>
+              <input type="hidden" name="next" value="/admin" />
+              <button type="submit" className="icon-btn">
+                Sign out
+              </button>
+            </form>
+          </div>
+        </div>
+        <div className="meta" style={{ marginTop: 10 }}>
+          <span className="badge">
+            <span className="dot" />
+            {counts.published} published rows
+          </span>
           <span>{warnings.length} warnings</span>
-          <a href="/">Public view</a>
         </div>
       </header>
 
       {failure && (
-        <div className="notice">
+        <div className="notice err-notice">
           <strong>Could not read the sheet.</strong> {failure}
         </div>
       )}
 
       {!failure && warnings.length === 0 && (
-        <p className="sub">No problems found in the RESULTS tab.</p>
+        <div className="standby">
+          <h3>No problems found</h3>
+          <p>No data issues found in the RESULTS tab.</p>
+        </div>
       )}
 
       {warnings.length > 0 && (

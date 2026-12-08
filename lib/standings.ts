@@ -40,6 +40,7 @@ export function pointsFor(rank: number, scale: Scale = "default"): number {
 }
 
 export type ResultRow = {
+  rowNumber?: number; // exact spreadsheet row in RESULTS (2..600)
   competition: string;
   cluster: string;
   scale: Scale;
@@ -56,20 +57,28 @@ export type Standing = {
   position: number; // 1, 2, 2, 4 ... gaps on ties
   school: string;
   name: string;
+  logoUrl?: string | null;
   points: number;
   medals: number[]; // [firsts, seconds, thirds, fourths, fifths]
   participations: number; // finishes from 6th to 13th
   entries: number; // placements counted in total
 };
 
-export type School = { code: string; name: string };
+export type School = { code: string; name: string; logoUrl?: string | null };
 
 /** Points and place counts, then standings order and rank-with-gaps. */
 export function buildStandings(rows: ResultRow[], schools: School[]): Standing[] {
   const acc = new Map(
     schools.map((s) => [
       s.code,
-      { name: s.name, points: 0, medals: [0, 0, 0, 0, 0], participations: 0, entries: 0 },
+      {
+        name: s.name,
+        logoUrl: s.logoUrl ?? null,
+        points: 0,
+        medals: [0, 0, 0, 0, 0],
+        participations: 0,
+        entries: 0,
+      },
     ]),
   );
 
@@ -110,7 +119,14 @@ export type CompetitionResult = {
   competition: string;
   cluster: string;
   announcedAt: string | null; // newest timestamp among its published rows
-  places: { rank: number; school: string; name: string; entry: string; points: number }[];
+  places: {
+    rank: number;
+    school: string;
+    name: string;
+    logoUrl?: string | null;
+    entry: string;
+    points: number;
+  }[];
 };
 
 /**
@@ -119,13 +135,14 @@ export type CompetitionResult = {
  * listing every school in every event would bury the result.
  */
 export function buildResults(rows: ResultRow[], schools: School[]): CompetitionResult[] {
-  const names = new Map(schools.map((s) => [s.code, s.name]));
+  const byCode = new Map(schools.map((s) => [s.code, s]));
   const byComp = new Map<string, CompetitionResult>();
 
   for (const r of rows) {
     if (!r.published) continue;
     if (!Number.isInteger(r.rank) || r.rank < 1 || r.rank > PODIUM) continue;
-    if (!names.has(r.school)) continue;
+    const schoolMeta = byCode.get(r.school);
+    if (!schoolMeta) continue;
     let c = byComp.get(r.competition);
     if (!c) {
       c = { competition: r.competition, cluster: r.cluster, announcedAt: null, places: [] };
@@ -135,7 +152,8 @@ export function buildResults(rows: ResultRow[], schools: School[]): CompetitionR
     c.places.push({
       rank: r.rank,
       school: r.school,
-      name: names.get(r.school) ?? r.school,
+      name: schoolMeta.name,
+      logoUrl: schoolMeta.logoUrl ?? null,
       entry: r.entry,
       points: r.pointsOverride ?? pointsFor(r.rank, r.scale),
     });
@@ -149,4 +167,53 @@ export function buildResults(rows: ResultRow[], schools: School[]): CompetitionR
     (a, b) =>
       a.cluster.localeCompare(b.cluster) || a.competition.localeCompare(b.competition),
   );
+}
+
+export type ClusterLeader = {
+  cluster: string;
+  eventsPublished: number;
+  leader: { school: string; name: string; logoUrl?: string | null; points: number } | null;
+};
+
+/** Computes the leading university in each published art cluster (Dance, Music, etc.). */
+export function buildClusterLeaders(results: CompetitionResult[]): ClusterLeader[] {
+  const map = new Map<
+    string,
+    {
+      eventsPublished: number;
+      scores: Map<string, { school: string; name: string; logoUrl?: string | null; points: number }>;
+    }
+  >();
+
+  for (const c of results) {
+    let entry = map.get(c.cluster);
+    if (!entry) {
+      entry = { eventsPublished: 0, scores: new Map() };
+      map.set(c.cluster, entry);
+    }
+    entry.eventsPublished += 1;
+    for (const p of c.places) {
+      const prev = entry.scores.get(p.school) ?? {
+        school: p.school,
+        name: p.name,
+        logoUrl: p.logoUrl ?? null,
+        points: 0,
+      };
+      prev.points += p.points;
+      entry.scores.set(p.school, prev);
+    }
+  }
+
+  return [...map.entries()]
+    .map(([cluster, data]) => {
+      const sorted = [...data.scores.values()].sort(
+        (a, b) => b.points - a.points || a.school.localeCompare(b.school),
+      );
+      return {
+        cluster,
+        eventsPublished: data.eventsPublished,
+        leader: sorted[0] ?? null,
+      };
+    })
+    .sort((a, b) => a.cluster.localeCompare(b.cluster));
 }

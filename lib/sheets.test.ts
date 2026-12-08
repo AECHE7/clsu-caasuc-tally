@@ -105,6 +105,7 @@ console.log("participation points derived from COMPETITIONS");
 const COMPS_P = [
   ["C1", "Dance", "Folk Dance", "Dec 8", "done", "", "ALL"],
   ["C2", "Music", "Kundiman", "Dec 8", "pending", "", "CLSU, TSU"],
+  ["C3", "Special Category", "Mr. and Ms. CAASUC 3 (Talent)", "Dec 8", "pending", "talent", "ALL"],
 ];
 
 check("every listed participant without a placement earns one point", () => {
@@ -128,6 +129,16 @@ check("a named participant list only awards the schools named", () => {
 check("no participation points before the competition has a published result", () => {
   const out = parseSheet(SCHOOLS, COMPS_P, [["", "Folk Dance", "CLSU", 1, "", false, "", ""]]);
   assert.equal(buildStandings(out.rows, out.schools).every((x) => x.points === 0), true);
+});
+
+check("talent competition never derives participation rows", () => {
+  const out = parseSheet(SCHOOLS, COMPS_P, [
+    ["", "Mr. and Ms. CAASUC 3 (Talent)", "CLSU", 1, "", true, "", ""],
+  ]);
+  const s = buildStandings(out.rows, out.schools);
+  assert.equal(s.find((x) => x.school === "CLSU")!.points, 5);
+  assert.equal(s.find((x) => x.school === "NEUST")!.points, 0);
+  assert.equal(s.find((x) => x.school === "NEUST")!.participations, 0);
 });
 
 check("an explicit low rank is kept instead of being derived twice", () => {

@@ -8,7 +8,6 @@ export function demoSheet(): SheetData {
   let seq = 60;
   const schools = [
     ["ASCOT", "Aurora State College of Technology"],
-    ["BULSU", "Bulacan State University"],
     ["BASC", "Bulacan Agricultural State College"],
     ["BPSU", "Bataan Peninsula State University"],
     ["CLSU", "Central Luzon State University"],
@@ -66,7 +65,6 @@ export function demoSheet(): SheetData {
     r("Radio Drama", "Dramatic Arts", "CLSU", 1, "CLSU Teatro"),
     r("Radio Drama", "Dramatic Arts", "NEUST", 2),
     r("Radio Drama", "Dramatic Arts", "PSU", 3),
-    r("Radio Drama", "Dramatic Arts", "BULSU", 7),
     r("Radio Drama", "Dramatic Arts", "ASCOT", 9),
     r("Mr. and Ms. CAASUC 3 (Talent Competition)", "Special Category", "NEUST", 1, "", "talent"),
     r("Mr. and Ms. CAASUC 3 (Talent Competition)", "Special Category", "CLSU", 2, "", "talent"),
@@ -74,7 +72,18 @@ export function demoSheet(): SheetData {
 
   return {
     schools,
+    competitions: [
+      { name: "Folk Dance", cluster: "Dance", scale: "default", schedule: "Dec 8" },
+      { name: "Contemporary Dance", cluster: "Dance", scale: "default", schedule: "Dec 8" },
+      { name: "Chorale", cluster: "Music", scale: "default", schedule: "Dec 9" },
+      { name: "Kundiman", cluster: "Music", scale: "default", schedule: "Dec 8" },
+      { name: "Essay Writing", cluster: "Literary Arts", scale: "default", schedule: "Dec 7" },
+      { name: "On-the-Spot Poster Making", cluster: "Visual Arts", scale: "default", schedule: "Dec 8" },
+      { name: "Radio Drama", cluster: "Dramatic Arts", scale: "default", schedule: "Dec 9" },
+      { name: "Mr. and Ms. CAASUC 3 (Talent Competition)", cluster: "Special Category", scale: "talent", schedule: "Dec 8" },
+    ],
     rows,
+    news: [],
     warnings: ['Row 14: unknown school "BULSU"'],
     counts: { published: rows.length },
   };
