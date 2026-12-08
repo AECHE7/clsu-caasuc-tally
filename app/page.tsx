@@ -6,6 +6,7 @@ import { useTally, asOf, ago, ageMs } from "@/lib/useTally";
 import { buildClusterLeaders } from "@/lib/standings";
 import BrandLogo from "@/components/BrandLogo";
 import FestivalLogo from "@/components/FestivalLogo";
+import MascotSprite, { MASCOT_MONIKER } from "@/components/MascotSprite";
 import SchoolBadge from "@/components/SchoolBadge";
 import StandingsTable from "@/components/StandingsTable";
 import CompetitionCard from "@/components/CompetitionCard";
@@ -715,7 +716,14 @@ export default function Home() {
                         variant={theme === "dark" ? "3d" : "flat"}
                       />
                       <div>
-                        <div className="my-school-code">{cardRow.school}</div>
+                        <div className="my-school-code">
+                          {cardRow.school}
+                          {MASCOT_MONIKER[cardRow.school] && (
+                            <span className="my-school-moniker">
+                              {" "}· {MASCOT_MONIKER[cardRow.school]}
+                            </span>
+                          )}
+                        </div>
                         <div className="my-school-rank-line">
                           {rankText} · <span className="g">{cardRow.medals[0]}G</span> ·{" "}
                           <span className="s">{cardRow.medals[1]}S</span> ·{" "}
@@ -723,10 +731,13 @@ export default function Home() {
                         </div>
                       </div>
                     </div>
-                    <div className="my-school-score">
-                      <div className="my-school-pts">
-                        {cardRow.points}
-                        <span>pts</span>
+                    <div className="my-school-right-cluster">
+                      <MascotSprite code={cardRow.school} size={40} />
+                      <div className="my-school-score">
+                        <div className="my-school-pts">
+                          {cardRow.points}
+                          <span>pts</span>
+                        </div>
                       </div>
                     </div>
                   </div>

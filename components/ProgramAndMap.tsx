@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CompetitionMeta } from "@/lib/sheets";
 import SchoolBadge from "./SchoolBadge";
+import MascotSprite, { MASCOT_MONIKER } from "./MascotSprite";
 import {
   IconArrowDown,
   IconArrowRight,
@@ -372,8 +373,12 @@ export default function ProgramAndMap({
                     </span>
                   )}
                 </strong>
-                <span>{b.bldg}</span>
+                <span>
+                  {b.bldg}
+                  {MASCOT_MONIKER[b.school] ? ` · ${MASCOT_MONIKER[b.school]}` : ""}
+                </span>
               </div>
+              <MascotSprite code={b.school} size={30} className="billet-mascot" />
             </div>
           ))}
         </div>

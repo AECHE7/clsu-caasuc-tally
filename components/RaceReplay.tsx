@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CompetitionResult, Standing } from "@/lib/standings";
 import type { CompetitionMeta } from "@/lib/sheets";
-import SchoolBadge from "./SchoolBadge";
+import MascotSprite from "./MascotSprite";
 import { IconPause, IconPlay, IconRefresh } from "./Icons";
 
 type RaceFrame = {
@@ -190,7 +190,7 @@ export default function RaceReplay({
           return (
             <div className="race-row" key={row.school}>
               <span className={"race-rank" + (idx < 3 ? " top" : "")}>{idx + 1}</span>
-              <SchoolBadge code={row.school} name={row.name} logoUrl={row.logoUrl} size={28} />
+              <MascotSprite code={row.school} size={30} hopping={playing} />
               <span className="race-code">{row.school}</span>
               <div className="race-track">
                 <div

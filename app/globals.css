@@ -4879,3 +4879,45 @@ button.primary,
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
+
+/* ---------- 16x16 Pixel-Art SUC Mascot Sprites ---------- */
+.pixel-sprite {
+  flex: none;
+  display: inline-block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+}
+
+@keyframes pixelHop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.pixel-sprite.hopping {
+  animation: pixelHop 0.42s steps(2, end) infinite;
+}
+
+.my-school-moniker {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.my-school-right-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.billet-mascot {
+  margin-left: auto;
+}
