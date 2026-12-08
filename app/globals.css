@@ -7168,3 +7168,122 @@ button.primary,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* ---------- Mobile Standings Table Fit Fix (zero PTS clipping on 360px-430px phones) ---------- */
+@media (max-width: 640px) {
+  .table-card table {
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .table-card thead th,
+  .table-card tbody td {
+    padding: 9px 4px;
+  }
+
+  .table-card thead th:nth-child(1),
+  .table-card tbody td.pos {
+    width: 28px;
+    padding-left: 8px;
+    padding-right: 2px;
+    font-size: 13px;
+  }
+
+  .table-card thead th:nth-child(2),
+  .table-card tbody td:nth-child(2) {
+    width: auto;
+    padding-left: 4px;
+    padding-right: 4px;
+    overflow: hidden;
+  }
+
+  .table-card thead th:nth-child(3),
+  .table-card thead th:nth-child(4),
+  .table-card thead th:nth-child(5),
+  .table-card tbody td:nth-child(3),
+  .table-card tbody td:nth-child(4),
+  .table-card tbody td:nth-child(5) {
+    width: 30px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .table-card thead th:nth-child(3),
+  .table-card thead th:nth-child(4),
+  .table-card thead th:nth-child(5) {
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+  }
+
+  .table-card thead th:last-child,
+  .table-card tbody td.pts {
+    width: 44px;
+    padding-left: 4px;
+    padding-right: 8px;
+    font-size: 14.5px;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .table-card .school-cell {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .table-card .school-cell .suc-seal {
+    width: 26px !important;
+    height: 26px !important;
+    flex: none;
+  }
+
+  .table-card .school-info {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .table-card .code-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .table-card .code {
+    font-size: 13.5px;
+  }
+
+  .table-card .pin-tag {
+    font-size: 8px;
+    padding: 1px 4px;
+    letter-spacing: 0.03em;
+    flex: none;
+  }
+
+  .table-card .lower {
+    display: block;
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .table-card .row-mascot-wrap {
+    padding-left: 2px;
+    flex: none;
+  }
+
+  .table-card .row-mascot-wrap .mascot-stage,
+  .table-card .row-mascot-wrap .pixel-sheet {
+    --sprite-size: 26px !important;
+    width: 26px !important;
+    height: 26px !important;
+  }
+}
+
+@media (max-width: 375px) {
+  .table-card .pin-tag {
+    display: none;
+  }
+}
