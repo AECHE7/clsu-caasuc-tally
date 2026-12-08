@@ -8,6 +8,7 @@ import {
   IconArrowRight,
   IconDownload,
   IconExternal,
+  IconSearch,
   IconX,
   IconZoomIn,
   IconZoomOut,
@@ -138,6 +139,7 @@ export default function ProgramAndMap({
   const [selectedDay, setSelectedDay] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "published">(initialStatus);
   const [selectedVenue, setSelectedVenue] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   useEffect(() => {
     setStatusFilter(initialStatus);
@@ -176,6 +178,15 @@ export default function ProgramAndMap({
     return map;
   }, [competitions]);
 
+  const q = searchQuery.trim().toLowerCase();
+
+  const visibleBilleting = useMemo(() => {
+    if (!q) return BILLETING;
+    return BILLETING.filter(
+      (b) => b.school.toLowerCase().includes(q) || b.bldg.toLowerCase().includes(q),
+    );
+  }, [q]);
+
   const visibleDays = useMemo(() => {
     if (selectedDay === "ALL") return PROGRAM_DAYS;
     return PROGRAM_DAYS.filter((d) => d.id === selectedDay);
@@ -183,6 +194,31 @@ export default function ProgramAndMap({
 
   return (
     <div className="prog-wrap">
+      {/* Quick Campus Search (events, venues, or school billeting) */}
+      <div className="search-wrap" style={{ marginBottom: 14 }}>
+        <IconSearch size={15} className="ui-ico search-icon" />
+        <input
+          id="program-search"
+          name="programSearch"
+          type="text"
+          className="search-input has-icon"
+          placeholder="Search event (e.g. Chorale, Radio Drama), venue, or billeting (e.g. CLSU)…"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Search festival program, venues, and billeting"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="search-clear"
+            onClick={() => setSearchQuery("")}
+            aria-label="Clear program search"
+          >
+            <IconX size={13} />
+          </button>
+        )}
+      </div>
+
       {/* Official Illustrated Campus Map + Google Maps Toggle */}
       <section className="map-section">
         <div className="section-head" style={{ marginTop: 8 }}>
@@ -320,7 +356,7 @@ export default function ProgramAndMap({
           Assigned quarters for visiting SUCs (Backup rooms: <strong>COE New Bldg</strong>).
         </p>
         <div className="billet-grid">
-          {BILLETING.map((b) => (
+          {visibleBilleting.map((b) => (
             <div
               className={"billet-card" + (pinnedSchool === b.school ? " pinned" : "")}
               key={b.num}
@@ -420,7 +456,14 @@ export default function ProgramAndMap({
             if (statusFilter === "pending" && isDone) return false;
             if (statusFilter === "published" && !isDone) return false;
             if (activeVenue) {
-              return c.schedule.toLowerCase().includes(activeVenue.match.toLowerCase());
+              if (!c.schedule.toLowerCase().includes(activeVenue.match.toLowerCase())) return false;
+            }
+            if (q) {
+              return (
+                c.name.toLowerCase().includes(q) ||
+                c.cluster.toLowerCase().includes(q) ||
+                c.schedule.toLowerCase().includes(q)
+              );
             }
             return true;
           });
@@ -428,11 +471,19 @@ export default function ProgramAndMap({
             statusFilter !== "all"
               ? []
               : day.ceremonies.filter((c) => {
-                  if (!activeVenue) return true;
-                  return c.venue.toLowerCase().includes(activeVenue.match.toLowerCase());
+                  if (activeVenue && !c.venue.toLowerCase().includes(activeVenue.match.toLowerCase())) {
+                    return false;
+                  }
+                  if (q) {
+                    return (
+                      c.title.toLowerCase().includes(q) ||
+                      c.venue.toLowerCase().includes(q)
+                    );
+                  }
+                  return true;
                 });
 
-          if ((activeVenue || statusFilter !== "all") && dayComps.length === 0 && dayCeremonies.length === 0) {
+          if ((activeVenue || statusFilter !== "all" || q) && dayComps.length === 0 && dayCeremonies.length === 0) {
             return null;
           }
 

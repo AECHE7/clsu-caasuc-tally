@@ -35,6 +35,7 @@ type EncodePayload =
   | { action: "retractNews"; rowNumber: number }
   | { action: "setNewsPublished"; rowNumber: number; published: boolean }
   | { action: "setParticipants"; competition: string; participants: string }
+  | { action: "setCeremonyControls"; banner?: string; holdStandings?: boolean }
   | { action?: "append"; rows: EncodeRowInput[] };
 
 export async function POST(req: Request) {
@@ -140,6 +141,19 @@ export async function POST(req: Request) {
       action: "setParticipants",
       competition: comp,
       participants: parts || "ALL",
+    };
+  } else if (body.action === "setCeremonyControls") {
+    if (!isAdmin) {
+      return Response.json(
+        { ok: false, error: "Admin passphrase required for ceremony controls." },
+        { status: 403 },
+      );
+    }
+    forward = {
+      token: adminToken,
+      action: "setCeremonyControls",
+      banner: String(body.banner ?? "").trim().slice(0, 260),
+      holdStandings: Boolean(body.holdStandings),
     };
   } else {
     const rawRows = Array.isArray(body.rows) ? body.rows : [];

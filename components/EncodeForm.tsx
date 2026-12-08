@@ -87,6 +87,17 @@ export default function EncodeForm({
   const scale = selectedMeta?.scale ?? "default";
   const schoolByCode = useMemo(() => new Map(schools.map((s) => [s.code, s])), [schools]);
 
+  // Count non-derived encoded rows per competition so staff spot pending events immediately
+  const encodedCountByComp = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of existingRows) {
+      if (r.derived) continue;
+      const key = r.competition.toUpperCase();
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [existingRows]);
+
   // Sync participating SUCs chips whenever the selected competition changes
   useEffect(() => {
     const allCodes = schools.map((s) => s.code);
@@ -397,11 +408,14 @@ export default function EncodeForm({
                 setSubmitState("idle");
               }}
             >
-              {filteredComps.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
+              {filteredComps.map((c) => {
+                const cnt = encodedCountByComp.get(c.name.toUpperCase()) ?? 0;
+                return (
+                  <option key={c.name} value={c.name}>
+                    {c.name} {cnt > 0 ? `(${cnt} encoded)` : "(pending)"}
+                  </option>
+                );
+              })}
             </select>
           </label>
         </div>

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { checkAuthCookies } from "@/lib/auth.server";
 import { readSheet } from "@/lib/sheets.server";
 import BrandLogo from "@/components/BrandLogo";
+import CeremonyControls from "@/components/CeremonyControls";
 import StaffLoginCard from "@/components/StaffLoginCard";
 
 export const dynamic = "force-dynamic";
@@ -35,11 +36,15 @@ export default async function Admin({
 
   let warnings: string[] = [];
   let counts = { published: 0 };
+  let initialBanner: string | null = null;
+  let initialHold = false;
   let failure: string | null = null;
   try {
     const sheet = await readSheet("admin");
     warnings = sheet.warnings;
     counts = sheet.counts;
+    initialBanner = sheet.banner;
+    initialHold = sheet.holdStandings;
   } catch (e) {
     failure = e instanceof Error ? e.message : "Unknown error";
   }
@@ -92,6 +97,10 @@ export default async function Admin({
         <div className="notice err-notice">
           <strong>Could not read the sheet.</strong> {failure}
         </div>
+      )}
+
+      {!failure && (
+        <CeremonyControls initialBanner={initialBanner} initialHold={initialHold} />
       )}
 
       {!failure && warnings.length === 0 && (

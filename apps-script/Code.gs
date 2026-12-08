@@ -288,6 +288,19 @@ function doPost(e) {
       return json_({ ok: true, action: 'setParticipants', competition: p.competition, rowNumber: foundRow, participants: partList || 'ALL' });
     }
 
+    // Action 6: update live ceremony banner & emergency standings hold (PropertiesService)
+    if (p.action === 'setCeremonyControls') {
+      var props = PropertiesService.getScriptProperties();
+      var bText = String(p.banner || '').trim().slice(0, 260);
+      var hold = p.holdStandings === true || String(p.holdStandings).toUpperCase() === 'TRUE';
+      if (bText) props.setProperty('BANNER_TEXT', bText);
+      else props.deleteProperty('BANNER_TEXT');
+      if (hold) props.setProperty('HOLD_STANDINGS', 'true');
+      else props.deleteProperty('HOLD_STANDINGS');
+      CacheService.getScriptCache().remove(CACHE_KEY + ':public');
+      return json_({ ok: true, action: 'setCeremonyControls', banner: bText || null, holdStandings: hold });
+    }
+
     var incoming = Array.isArray(p.rows) && p.rows.length > 0 ? p.rows : [p];
     var now = new Date();
     var toWrite = [];
