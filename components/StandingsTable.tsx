@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useState } from "react";
 import type { CompetitionResult, Standing } from "@/lib/standings";
 import SchoolBadge from "./SchoolBadge";
+import MascotSprite, { MASCOT_MONIKER } from "./MascotSprite";
 import { IconArrowRight, IconCheck, IconChevronDown } from "./Icons";
 
 type SortKey = "points" | "gold" | "podiums";
@@ -197,6 +198,14 @@ export default function StandingsTable({
                           </div>
                         )}
                       </div>
+                      <span className="row-mascot-wrap">
+                        <MascotSprite
+                          code={r.school}
+                          size={compact ? 28 : 34}
+                          mode={r.position === 1 && r.points > 0 ? "celebrate" : "idle"}
+                          showFx={r.position <= 3 && r.points > 0}
+                        />
+                      </span>
                     </div>
                   </td>
                   <td>{num(r.medals[0], "g")}</td>
@@ -213,15 +222,25 @@ export default function StandingsTable({
                     <td colSpan={9}>
                       <div className="drawer-box">
                         <div className="drawer-head">
-                          <div>
-                            <strong>{r.name}</strong>
-                            <span className="drawer-sub">
-                              {schoolAwards.length} top-5{" "}
-                              {schoolAwards.length === 1 ? "award" : "awards"}
-                              {r.participations > 0
-                                ? ` · ${r.participations} participation pt${r.participations === 1 ? "" : "s"}`
-                                : ""}
-                            </span>
+                          <div className="drawer-mascot-cluster">
+                            <MascotSprite
+                              code={r.school}
+                              size={46}
+                              mode={r.position === 1 && r.points > 0 ? "celebrate" : "idle"}
+                            />
+                            <div>
+                              <strong>
+                                {r.name}
+                                {MASCOT_MONIKER[r.school] ? ` · ${MASCOT_MONIKER[r.school]}` : ""}
+                              </strong>
+                              <span className="drawer-sub">
+                                {schoolAwards.length} top-5{" "}
+                                {schoolAwards.length === 1 ? "award" : "awards"}
+                                {r.participations > 0
+                                  ? ` · ${r.participations} participation pt${r.participations === 1 ? "" : "s"}`
+                                  : ""}
+                              </span>
+                            </div>
                           </div>
                           {onSelectSchool && schoolAwards.length > 0 && (
                             <button

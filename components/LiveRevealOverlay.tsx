@@ -163,7 +163,7 @@ export default function LiveRevealOverlay({
               <div className="reveal-champ-body">
                 <div className="reveal-champ-mascot-wrap">
                   <div className="reveal-halo" aria-hidden="true" />
-                  <MascotSprite code={champion.school} size={projector ? 104 : 78} hopping />
+                  <MascotSprite code={champion.school} size={projector ? 112 : 84} mode="celebrate" />
                   <div className="pixel-pedestal" aria-hidden="true" />
                 </div>
                 <SchoolBadge
@@ -213,7 +213,7 @@ export default function LiveRevealOverlay({
                   {ORDINAL_FULL[p.rank] ?? `#${p.rank}`}
                 </span>
                 <div className="reveal-mini-mascot">
-                  <MascotSprite code={p.school} size={projector ? 46 : 36} hopping />
+                  <MascotSprite code={p.school} size={projector ? 48 : 38} mode="celebrate" />
                 </div>
                 <SchoolBadge
                   code={p.school}
@@ -265,7 +265,7 @@ export default function LiveRevealOverlay({
         <div className="incoming-right">
           <div className="incoming-mascots" aria-hidden="true">
             {trio.map((code) => (
-              <MascotSprite key={code} code={code} size={projector ? 44 : 30} hopping />
+              <MascotSprite key={code} code={code} size={projector ? 46 : 34} mode="sprint" />
             ))}
           </div>
           {onDismissIncoming && !projector && (

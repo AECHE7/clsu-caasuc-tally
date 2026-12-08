@@ -795,7 +795,11 @@ export default function Home() {
                       </div>
                     </div>
                     <div className="my-school-right-cluster">
-                      <MascotSprite code={cardRow.school} size={40} />
+                      <MascotSprite
+                        code={cardRow.school}
+                        size={48}
+                        mode={cardRow.position === 1 && cardRow.points > 0 ? "celebrate" : "idle"}
+                      />
                       <div className="my-school-score">
                         <div className="my-school-pts">
                           {cardRow.points}

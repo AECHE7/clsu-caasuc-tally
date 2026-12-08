@@ -1870,7 +1870,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.pixel-sprite):not(.pixel-fx):not(.reveal-rays):not(.reveal-champ-card):not(.reveal-row):not(.conf-px):not(.incoming-call):not(.incoming-pulse-bar):not(.incoming-dot),
+  *:not(.pixel-sprite):not(.pixel-fx):not(.mascot-stage):not(.mascot-shadow):not(.mascot-spark):not(.reveal-rays):not(.reveal-champ-card):not(.reveal-row):not(.conf-px):not(.incoming-call):not(.incoming-pulse-bar):not(.incoming-dot),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
@@ -4879,30 +4879,149 @@ button.primary,
   color: var(--ink);
 }
 
-/* ---------- 32-Bit Retro RPG Pixel-Art SUC Mascot Sprites ---------- */
+/* ---------- 32-Bit Retro RPG Pixel-Art SUC Mascot Sprites & Stage ---------- */
+.mascot-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  overflow: visible;
+  vertical-align: middle;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mascot-stage:hover {
+  transform: translateY(-4px) scale(1.12);
+}
+
+.mascot-shadow {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 68%;
+  height: 18%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.42) 0%, transparent 72%);
+  pointer-events: none;
+  animation: mascotShadowBreathe 1.8s ease-in-out infinite;
+}
+
+.mascot-stage.mode-sprint .mascot-shadow {
+  animation: mascotShadowSprint 0.42s ease-in-out infinite;
+}
+
+.mascot-stage.mode-celebrate .mascot-shadow {
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--mascot-aura, #facc15) 55%, rgba(0, 0, 0, 0.4)) 0%, transparent 74%);
+  animation: mascotShadowJump 0.72s ease-in-out infinite;
+}
+
+.mascot-spark {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--mascot-aura, #facc15);
+  box-shadow: 0 0 8px var(--mascot-aura, #facc15);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mascot-spark-a {
+  top: 6%;
+  right: 2%;
+  animation: mascotSparkFloatA 1.9s ease-in-out infinite;
+}
+
+.mascot-spark-b {
+  bottom: 18%;
+  left: 0%;
+  width: 4px;
+  height: 4px;
+  animation: mascotSparkFloatB 2.3s ease-in-out infinite 0.55s;
+}
+
 .pixel-sprite {
+  position: relative;
+  z-index: 1;
   flex: none;
   display: inline-block;
   object-fit: contain;
   image-rendering: auto;
   user-select: none;
   -webkit-user-drag: none;
+  transform-origin: center 88%;
+  will-change: transform, filter;
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.34));
 }
 
-@keyframes pixelHop {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
+@keyframes mascotShadowBreathe {
+  0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 0.75; }
+  50% { transform: translateX(-50%) scaleX(0.76); opacity: 0.45; }
+}
 
-  50% {
-    transform: translateY(-3px);
+@keyframes mascotShadowSprint {
+  0%, 100% { transform: translateX(-50%) scaleX(1.05); opacity: 0.8; }
+  50% { transform: translateX(-50%) scaleX(0.62); opacity: 0.35; }
+}
+
+@keyframes mascotShadowJump {
+  0%, 100% { transform: translateX(-50%) scaleX(1.1); opacity: 0.85; }
+  45% { transform: translateX(-50%) scaleX(0.55); opacity: 0.3; }
+}
+
+@keyframes mascotSparkFloatA {
+  0%, 100% { transform: translate(0, 0) scale(0.7) rotate(0deg); opacity: 0.35; }
+  50% { transform: translate(3px, -7px) scale(1.25) rotate(45deg); opacity: 1; }
+}
+
+@keyframes mascotSparkFloatB {
+  0%, 100% { transform: translate(0, 0) scale(0.65) rotate(0deg); opacity: 0.25; }
+  50% { transform: translate(-3px, -6px) scale(1.2) rotate(-45deg); opacity: 0.95; }
+}
+
+@keyframes pixelHop {
+  0%, 100% {
+    transform: translateY(0) scaleX(1.08) scaleY(0.92) rotate(3deg);
+  }
+  45% {
+    transform: translateY(-7px) scaleX(0.94) scaleY(1.08) rotate(-5deg);
+  }
+  70% {
+    transform: translateY(-4px) scaleX(0.98) scaleY(1.03) rotate(4deg);
   }
 }
 
-.pixel-sprite.hopping {
-  animation: pixelHop 0.42s steps(2, end) infinite;
+@keyframes mascotCelebrate {
+  0%, 100% {
+    transform: translateY(0) scaleX(1.1) scaleY(0.88) rotate(0deg);
+    filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--mascot-aura, #facc15) 60%, transparent));
+  }
+  35% {
+    transform: translateY(-10px) scaleX(0.92) scaleY(1.12) rotate(-6deg);
+    filter: drop-shadow(0 8px 16px color-mix(in srgb, var(--mascot-aura, #facc15) 88%, transparent));
+  }
+  58% {
+    transform: translateY(-9px) scaleX(0.96) scaleY(1.08) rotate(6deg);
+    filter: drop-shadow(0 8px 16px color-mix(in srgb, var(--mascot-aura, #facc15) 88%, transparent));
+  }
+  82% {
+    transform: translateY(1px) scaleX(1.08) scaleY(0.9) rotate(0deg);
+  }
+}
+
+.row-mascot-wrap {
+  margin-left: auto;
+  padding-left: 6px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.drawer-mascot-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .my-school-moniker {
@@ -4923,88 +5042,205 @@ button.primary,
   margin-left: auto;
 }
 
-/* ---------- Unique Signature Idle Animations for All 12 Pixel Mascots ---------- */
+/* ---------- Expressive 32-Bit RPG Movement Animations for All 12 SUC Mascots ---------- */
+/* CLSU Green Cobras: coiled crouch -> darting cobra strike lunge & hood flare */
 @keyframes animCobra {
-  0%, 100% { transform: translate(0, 0) scaleY(1); filter: drop-shadow(0 2px 4px rgba(34, 197, 94, 0.35)); }
-  25% { transform: translate(1px, -1px) scaleY(1.04); filter: drop-shadow(0 2px 7px rgba(74, 222, 128, 0.55)); }
-  50% { transform: translate(0, 0) scaleY(0.98); }
-  75% { transform: translate(-1px, -1px) scaleY(1.04); }
+  0%, 100% {
+    transform: translate(0, 0) scaleX(1.04) scaleY(0.95) rotate(0deg);
+    filter: drop-shadow(0 3px 5px rgba(34, 197, 94, 0.45));
+  }
+  28% {
+    transform: translate(2.5px, -4px) scaleX(0.96) scaleY(1.07) rotate(5deg);
+    filter: drop-shadow(0 5px 11px rgba(74, 222, 128, 0.78));
+  }
+  52% {
+    transform: translate(0, 0.5px) scaleX(1.05) scaleY(0.94) rotate(-2deg);
+  }
+  76% {
+    transform: translate(-2.5px, -3.5px) scaleX(0.97) scaleY(1.05) rotate(-5deg);
+    filter: drop-shadow(0 4px 10px rgba(250, 204, 21, 0.6));
+  }
 }
 
+/* NEUST Phoenix: radiant fire-levitation hover with glowing flare */
 @keyframes animPhoenix {
-  0%, 100% { transform: translateY(0); filter: drop-shadow(0 2px 5px rgba(249, 115, 22, 0.45)); }
-  50% { transform: translateY(-3px); filter: drop-shadow(0 4px 10px rgba(250, 204, 21, 0.75)); }
+  0%, 100% {
+    transform: translateY(0) rotate(-2deg) scale(1);
+    filter: drop-shadow(0 3px 7px rgba(249, 115, 22, 0.55));
+  }
+  50% {
+    transform: translateY(-7px) rotate(3deg) scale(1.05);
+    filter: drop-shadow(0 8px 14px rgba(250, 204, 21, 0.9));
+  }
 }
 
+/* PSAU Sinukuan Vanguards: angelic wing-beat hover & feather spread */
 @keyframes animWing {
-  0%, 100% { transform: translateY(0) scaleX(1); }
-  50% { transform: translateY(-2px) scaleX(1.06); filter: drop-shadow(0 3px 6px rgba(250, 204, 21, 0.45)); }
+  0%, 100% {
+    transform: translateY(0) scaleX(0.96) scaleY(1);
+    filter: drop-shadow(0 3px 5px rgba(163, 230, 53, 0.4));
+  }
+  45% {
+    transform: translateY(-6px) scaleX(1.08) scaleY(1.03);
+    filter: drop-shadow(0 6px 12px rgba(250, 204, 21, 0.72));
+  }
+  75% {
+    transform: translateY(-2px) scaleX(1.01) scaleY(0.99);
+  }
 }
 
+/* BASC Raging Buffalo: high-energy rock-concert headbang & mic bounce */
 @keyframes animRock {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  25% { transform: rotate(-5deg) translateY(-2px); }
-  75% { transform: rotate(5deg) translateY(-1px); }
+  0%, 100% {
+    transform: rotate(0deg) translateY(0) scaleX(1.05) scaleY(0.94);
+    filter: drop-shadow(0 3px 5px rgba(244, 63, 94, 0.4));
+  }
+  25% {
+    transform: rotate(-10deg) translateY(-5px) scaleX(0.96) scaleY(1.06);
+    filter: drop-shadow(0 5px 11px rgba(250, 204, 21, 0.7));
+  }
+  50% {
+    transform: rotate(0deg) translateY(0.5px) scaleX(1.06) scaleY(0.93);
+  }
+  75% {
+    transform: rotate(10deg) translateY(-5px) scaleX(0.96) scaleY(1.06);
+    filter: drop-shadow(0 5px 11px rgba(244, 63, 94, 0.7));
+  }
 }
 
+/* TSU Firefox: graceful flame-candle dance sway */
 @keyframes animFlame {
-  0%, 100% { transform: translateY(0) rotate(0deg); filter: drop-shadow(0 2px 5px rgba(239, 68, 68, 0.4)); }
-  50% { transform: translateY(-2px) rotate(2deg); filter: drop-shadow(0 3px 9px rgba(250, 204, 21, 0.65)); }
+  0%, 100% {
+    transform: translate(-2px, 0) rotate(-5deg) scaleY(0.97);
+    filter: drop-shadow(0 3px 6px rgba(239, 68, 68, 0.48));
+  }
+  50% {
+    transform: translate(2.5px, -5px) rotate(6deg) scaleY(1.05);
+    filter: drop-shadow(0 6px 13px rgba(250, 204, 21, 0.8));
+  }
 }
 
+/* BPSU Stallions: boxer's bob-and-weave + snappy jab lunge */
 @keyframes animBrawl {
-  0%, 100% { transform: translate(0, 0); }
-  30% { transform: translate(-1px, -2px); filter: drop-shadow(0 2px 7px rgba(239, 68, 68, 0.5)); }
-  60% { transform: translate(1px, 0); }
+  0%, 100% {
+    transform: translate(0, 0) scaleX(1.04) scaleY(0.95) rotate(0deg);
+    filter: drop-shadow(0 3px 5px rgba(239, 68, 68, 0.4));
+  }
+  30% {
+    transform: translate(-3px, -1px) scaleX(1.05) scaleY(0.93) rotate(-6deg);
+  }
+  55% {
+    transform: translate(4px, -5px) scaleX(0.96) scaleY(1.07) rotate(6deg);
+    filter: drop-shadow(0 5px 12px rgba(249, 115, 22, 0.78));
+  }
+  80% {
+    transform: translate(-1px, 0) rotate(-2deg);
+  }
 }
 
+/* PRMSU Blue Jaguars: martial arnis stance & quick dash-strike */
 @keyframes animStrike {
-  0%, 100% { transform: translateX(0) rotate(0deg); }
-  40% { transform: translateX(1.5px) rotate(-3deg); filter: drop-shadow(0 2px 6px rgba(59, 130, 246, 0.55)); }
-  70% { transform: translateX(-1px) rotate(2deg); }
+  0%, 100% {
+    transform: translateX(0) skewX(0deg) scaleY(0.96);
+    filter: drop-shadow(0 3px 5px rgba(59, 130, 246, 0.45));
+  }
+  35% {
+    transform: translateX(4px) translateY(-4px) skewX(-6deg) rotate(4deg);
+    filter: drop-shadow(0 5px 12px rgba(96, 165, 250, 0.82));
+  }
+  68% {
+    transform: translateX(-3px) translateY(-2px) skewX(5deg) rotate(-4deg);
+  }
 }
 
+/* PSU Golden Artisans: heavy blacksmith wind-up + golden hammer slam */
 @keyframes animForge {
-  0%, 100% { transform: scale(1); filter: drop-shadow(0 2px 5px rgba(234, 179, 8, 0.4)); }
-  50% { transform: scale(1.05) translateY(-1px); filter: drop-shadow(0 3px 10px rgba(250, 204, 21, 0.7)); }
+  0%, 100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+    filter: drop-shadow(0 3px 6px rgba(234, 179, 8, 0.45));
+  }
+  40% {
+    transform: translateY(-5px) rotate(-8deg) scale(1.07);
+    filter: drop-shadow(0 6px 14px rgba(250, 204, 21, 0.85));
+  }
+  65% {
+    transform: translateY(1.5px) rotate(7deg) scaleX(1.09) scaleY(0.9);
+    filter: drop-shadow(0 2px 12px rgba(249, 115, 22, 0.8));
+  }
 }
 
+/* ASCOT Dolphins: flowing ocean-wave fan dance glide */
 @keyframes animWave {
-  0%, 100% { transform: translateY(0) rotate(-2deg); filter: drop-shadow(0 2px 5px rgba(45, 212, 191, 0.4)); }
-  50% { transform: translateY(-2.5px) rotate(2deg); filter: drop-shadow(0 3px 8px rgba(251, 113, 133, 0.45)); }
+  0%, 100% {
+    transform: translate(-2.5px, 0) rotate(-6deg);
+    filter: drop-shadow(0 3px 6px rgba(45, 212, 191, 0.48));
+  }
+  50% {
+    transform: translate(2.5px, -5.5px) rotate(6deg) scale(1.04);
+    filter: drop-shadow(0 6px 12px rgba(251, 113, 133, 0.65));
+  }
 }
 
+/* TAU Carabaos: mystical alchemist potion-swirl hover */
 @keyframes animBrew {
-  0%, 100% { transform: translateY(0); filter: drop-shadow(0 2px 5px rgba(56, 189, 248, 0.4)); }
-  50% { transform: translateY(-2px); filter: drop-shadow(0 3px 9px rgba(56, 189, 248, 0.7)); }
+  0%, 100% {
+    transform: translateY(0) rotate(-3deg) scaleY(0.97);
+    filter: drop-shadow(0 3px 6px rgba(56, 189, 248, 0.45));
+  }
+  50% {
+    transform: translateY(-5.5px) rotate(4deg) scaleY(1.04);
+    filter: drop-shadow(0 6px 13px rgba(56, 189, 248, 0.85));
+  }
 }
 
+/* NAAP Iron Eagles: mechanical jet-hawk swoop & target lock */
 @keyframes animMech {
-  0%, 100% { transform: translateY(0); filter: drop-shadow(0 2px 5px rgba(34, 211, 238, 0.4)); }
-  50% { transform: translateY(-2.5px); filter: drop-shadow(0 3px 10px rgba(34, 211, 238, 0.75)); }
+  0%, 100% {
+    transform: translateY(0) rotate(2deg) scale(1);
+    filter: drop-shadow(0 3px 6px rgba(34, 211, 238, 0.48));
+  }
+  45% {
+    transform: translateY(-7px) rotate(-5deg) scale(1.06);
+    filter: drop-shadow(0 7px 14px rgba(34, 211, 238, 0.9));
+  }
+  72% {
+    transform: translateY(-3px) rotate(1deg) scale(1.02);
+  }
 }
 
+/* PMMA Marines: deep-sea hooded tide drift */
 @keyframes animTide {
-  0%, 100% { transform: translateY(0); filter: drop-shadow(0 2px 5px rgba(29, 78, 216, 0.45)); }
-  50% { transform: translateY(-2px); filter: drop-shadow(0 3px 9px rgba(56, 189, 248, 0.65)); }
+  0%, 100% {
+    transform: translate(-2px, 0) rotate(-4deg);
+    filter: drop-shadow(0 3px 6px rgba(29, 78, 216, 0.5));
+  }
+  50% {
+    transform: translate(2px, -6px) rotate(4deg) scale(1.04);
+    filter: drop-shadow(0 7px 13px rgba(56, 189, 248, 0.82));
+  }
 }
 
-.anim-clsu  { animation: animCobra   1.8s steps(4, end) infinite; }
-.anim-neust { animation: animPhoenix 1.6s ease-in-out infinite; }
-.anim-psau  { animation: animWing    2.0s ease-in-out infinite; }
-.anim-basc  { animation: animRock    1.3s steps(4, end) infinite; }
-.anim-tsu   { animation: animFlame   1.7s ease-in-out infinite; }
-.anim-bpsu  { animation: animBrawl   1.5s steps(3, end) infinite; }
-.anim-prmsu { animation: animStrike  1.6s steps(3, end) infinite; }
-.anim-psu   { animation: animForge   1.9s ease-in-out infinite; }
-.anim-ascot { animation: animWave    2.1s ease-in-out infinite; }
-.anim-tau   { animation: animBrew    2.0s ease-in-out infinite; }
-.anim-naap  { animation: animMech    1.8s ease-in-out infinite; }
-.anim-pmma  { animation: animTide    2.2s ease-in-out infinite; }
+.anim-clsu  { animation: animCobra   1.7s ease-in-out infinite; }
+.anim-neust { animation: animPhoenix 1.6s ease-in-out infinite; transform-origin: center center; }
+.anim-psau  { animation: animWing    1.8s ease-in-out infinite; transform-origin: center center; }
+.anim-basc  { animation: animRock    1.15s ease-in-out infinite; }
+.anim-tsu   { animation: animFlame   1.75s ease-in-out infinite; }
+.anim-bpsu  { animation: animBrawl   1.45s ease-in-out infinite; }
+.anim-prmsu { animation: animStrike  1.5s ease-in-out infinite; }
+.anim-psu   { animation: animForge   1.7s ease-in-out infinite; }
+.anim-ascot { animation: animWave    2.0s ease-in-out infinite; }
+.anim-tau   { animation: animBrew    1.95s ease-in-out infinite; }
+.anim-naap  { animation: animMech    1.65s ease-in-out infinite; transform-origin: center center; }
+.anim-pmma  { animation: animTide    2.1s ease-in-out infinite; transform-origin: center center; }
 
-/* During Race Replay playback, override with snappy sprint hop */
+/* During Race Replay playback, override with dynamic RPG sprint bounce */
 .pixel-sprite.hopping {
-  animation: pixelHop 0.38s steps(2, end) infinite;
+  animation: pixelHop 0.42s ease-in-out infinite;
+}
+
+/* During 5th-to-1st Champion Reveal & Leader Spotlight, victory jump! */
+.pixel-sprite.celebrating {
+  animation: mascotCelebrate 0.72s ease-in-out infinite;
 }
 
 /* ---------- Pixel FX Sparkle + Intense Incoming Call + Cinematic 5th-to-1st Reveal ---------- */

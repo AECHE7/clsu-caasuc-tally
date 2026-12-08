@@ -190,7 +190,11 @@ export default function RaceReplay({
           return (
             <div className="race-row" key={row.school}>
               <span className={"race-rank" + (idx < 3 ? " top" : "")}>{idx + 1}</span>
-              <MascotSprite code={row.school} size={30} hopping={playing} />
+              <MascotSprite
+                code={row.school}
+                size={34}
+                mode={playing ? "sprint" : i === 0 && row.points > 0 ? "celebrate" : "idle"}
+              />
               <span className="race-code">{row.school}</span>
               <div className="race-track">
                 <div
