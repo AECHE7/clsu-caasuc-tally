@@ -38,9 +38,12 @@ export default async function Admin({
   let counts = { published: 0 };
   let initialBanner: string | null = null;
   let initialHold = false;
+  let latencyMs: number | null = null;
   let failure: string | null = null;
   try {
+    const started = Date.now();
     const sheet = await readSheet("admin");
+    latencyMs = Date.now() - started;
     warnings = sheet.warnings;
     counts = sheet.counts;
     initialBanner = sheet.banner;
@@ -85,11 +88,12 @@ export default async function Admin({
           </div>
         </div>
         <div className="meta" style={{ marginTop: 10 }}>
-          <span className="badge">
+          <span className={"badge" + (failure ? " err" : "")}>
             <span className="dot" />
-            {counts.published} published rows
+            {failure ? "Upstream error" : `${counts.published} published rows`}
           </span>
           <span>{warnings.length} warnings</span>
+          {latencyMs !== null && <span>Sheet read: {latencyMs} ms</span>}
         </div>
       </header>
 
