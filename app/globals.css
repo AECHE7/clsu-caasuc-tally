@@ -6921,27 +6921,27 @@ button.primary,
   background-position: 0 0;
 }
 
-/* 15 FPS silky 24-frame idle loop (1.6s cycle) */
+/* 24 FPS silky-smooth 24-frame idle loop (1.0s cycle) */
 .pixel-sheet.sheet-idle {
   animation:
-    sheet24Col 0.4s steps(6, end) infinite,
-    sheet24Row 1.6s steps(4, end) infinite;
+    sheet24Col 0.25s steps(6, end) infinite,
+    sheet24Row 1s steps(4, end) infinite;
 }
 
-/* 30 FPS snappy 24-frame sprint loop (0.8s cycle) */
+/* 35 FPS snappy 24-frame sprint loop (0.68s cycle) */
 .pixel-sheet.sheet-sprint {
   animation:
-    sheet24Col 0.2s steps(6, end) infinite,
-    sheet24Row 0.8s steps(4, end) infinite,
+    sheet24Col 0.17s steps(6, end) infinite,
+    sheet24Row 0.68s steps(4, end) infinite,
     pixelHop 0.42s ease-in-out infinite;
 }
 
-/* 24 FPS energetic 24-frame victory loop (1.0s cycle) */
+/* 30 FPS energetic 24-frame victory loop (0.8s cycle) */
 .pixel-sheet.sheet-celebrate {
   animation:
-    sheet24Col 0.25s steps(6, end) infinite,
-    sheet24Row 1s steps(4, end) infinite,
-    mascotCelebrate 0.85s ease-in-out infinite;
+    sheet24Col 0.2s steps(6, end) infinite,
+    sheet24Row 0.8s steps(4, end) infinite,
+    mascotCelebrate 0.9s ease-in-out infinite;
 }
 
 /* Official CAASUC 3 Standing Banner on Shareable Score Card */
@@ -6962,4 +6962,209 @@ button.primary,
 
 .asc-standing-bar strong {
   color: #facc15;
+}
+
+
+/* ---------- 4-Game Switcher, Twists, Stage Beat & Holographic Share Card ---------- */
+.arcade-seg-bar.four-up {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.arcade-power-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.arcade-power-pill.shield {
+  background: rgba(14, 165, 233, 0.22);
+  border: 1px solid #38bdf8;
+  color: #bae6fd;
+}
+
+.arcade-power-pill.magnet {
+  background: rgba(168, 85, 247, 0.24);
+  border: 1px solid #c084fc;
+  color: #f3e8ff;
+}
+
+.arcade-peek-btn {
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  background: rgba(14, 165, 233, 0.16);
+  color: #7dd3fc;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.arcade-peek-btn.used {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.match-2x-tag {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #facc15;
+  color: #0b1220;
+  font-size: 9px;
+  font-weight: 900;
+  z-index: 3;
+}
+
+/* Stage Beat 3-lane thumb pads */
+.beat-pads {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.beat-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 14px 8px;
+  border-radius: 13px;
+  border: 2px solid;
+  color: #f8fafc;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease, filter 0.08s ease;
+}
+
+.beat-pad span {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.beat-pad small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+
+.beat-pad:active {
+  transform: scale(0.95);
+  filter: brightness(1.25);
+}
+
+.beat-pad-0 {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+}
+
+.beat-pad-1 {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: #facc15;
+}
+
+.beat-pad-2 {
+  background: rgba(244, 63, 94, 0.2);
+  border-color: #f43f5e;
+}
+
+/* Holographic Esports Trading-Card Share Card */
+.arcade-share-card.holo {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--card-accent, #f59e0b) 28%, transparent) 0%, transparent 58%),
+    linear-gradient(155deg, #070d1b 0%, #101b32 52%, #060b16 100%);
+  border: 2px solid color-mix(in srgb, var(--card-accent, #f59e0b) 80%, #facc15);
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.arcade-share-card.holo::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(250, 204, 21, 0.08) 52%,
+    transparent 65%
+  );
+  pointer-events: none;
+}
+
+.asc-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.asc-logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex: none;
+}
+
+.asc-header-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.asc-header-copy .asc-event {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #facc15;
+}
+
+.asc-header-copy .asc-sub {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.asc-game-pill {
+  margin-left: auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid color-mix(in srgb, var(--card-accent, #f59e0b) 65%, transparent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+
+.asc-mascot-spotlight {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 16px;
+  background: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--card-accent, #f59e0b) 30%, transparent) 0%,
+    transparent 72%
+  );
+}
+
+@media (max-width: 560px) {
+  .arcade-seg-bar.four-up {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
