@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useTally, asOf, ago, ageMs, type Tally } from "@/lib/useTally";
 import { buildClusterLeaders, type CompetitionResult } from "@/lib/standings";
@@ -27,6 +28,7 @@ import {
   IconMoon,
   IconMore,
   IconNews,
+  IconPlay,
   IconPrinter,
   IconRefresh,
   IconSearch,
@@ -532,6 +534,15 @@ export default function Home() {
                     <IconGrid size={15} />
                     <span>Categories</span>
                   </button>
+                  <Link
+                    href="/arcade"
+                    role="menuitem"
+                    className="overflow-item"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <IconPlay size={15} />
+                    <span>Mascot Arcade (Mini-Games)</span>
+                  </Link>
                   <button
                     type="button"
                     role="menuitem"
@@ -676,6 +687,14 @@ export default function Home() {
                   <span>{viewers} watching</span>
                 </span>
               )}
+              <Link
+                href="/arcade"
+                className="arcade-cta-pill"
+                title="Play Mascot Mini-Games while waiting for official results"
+              >
+                <IconPlay size={11} />
+                <span>Play Arcade</span>
+              </Link>
               <span title={asOf(data.updatedAt)}>Updated {ago(data.updatedAt)}</span>
             </div>
             <div className="status-strip-bar" aria-label={`${progressPct}% completed`}>

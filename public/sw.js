@@ -3,11 +3,12 @@
 // - Network-First with Cache Fallback for public pages & /api/standings
 // - Never caches /encode, /admin, or write APIs
 
-const STATIC_CACHE = "caasuc3-static-v3";
-const DATA_CACHE = "caasuc3-data-v3";
+const STATIC_CACHE = "caasuc3-static-v4";
+const DATA_CACHE = "caasuc3-data-v4";
 
 const PRECACHE_URLS = [
   "/",
+  "/arcade",
   "/manifest.webmanifest",
   "/neust-venue-map.jpg",
   "/logos/rcaf-2026-logo.png",
