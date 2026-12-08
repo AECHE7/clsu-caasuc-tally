@@ -5,6 +5,7 @@ import {
   isSameOrigin,
   sanitizeHttpUrl,
 } from "@/lib/auth.server";
+import { bumpLiveRevision } from "@/lib/liveSignal.server";
 
 export const runtime = "nodejs";
 
@@ -245,6 +246,7 @@ export async function POST(req: Request) {
       );
     }
 
+    bumpLiveRevision();
     return Response.json({ ok: true, ...json }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("encode route upstream failure:", err);

@@ -338,6 +338,7 @@ export default function Display() {
       <LiveRevealOverlay
         incomingEvent={shownData?.incomingEvent ?? null}
         revealResult={revealResult}
+        topSchools={(shownData?.standings ?? []).slice(0, 3).map((s) => s.school)}
         onDismissReveal={() => setRevealResult(null)}
         projector
       />

@@ -5405,3 +5405,163 @@ button.primary,
   text-transform: uppercase;
   color: #facc15;
 }
+
+/* ---------- Elevated Broadcast Hype Call, Step Pills, Halo & Equalizer Bars ---------- */
+@keyframes eqBounce {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 14px;
+}
+
+.eq-bars i {
+  display: block;
+  width: 3px;
+  height: 6px;
+  border-radius: 2px;
+  background: #facc15;
+  animation: eqBounce 0.55s ease-in-out infinite;
+}
+
+.eq-bars i:nth-child(2) { animation-delay: 0.12s; }
+.eq-bars i:nth-child(3) { animation-delay: 0.24s; }
+.eq-bars i:nth-child(4) { animation-delay: 0.36s; }
+
+.incoming-right {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.incoming-mascots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+@media (max-width: 440px) {
+  .incoming-mascots {
+    display: none;
+  }
+}
+
+.incoming-progress-line {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, #ef4444, #facc15, #4ade80, #facc15);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
+.reveal-badge-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.reveal-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.reveal-steps {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.reveal-step-pill {
+  flex: 1;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 5px 4px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #6c7a8d;
+  transition: all 0.25s ease;
+}
+
+.reveal-step-pill.reached {
+  background: rgba(245, 179, 36, 0.16);
+  border-color: rgba(245, 179, 36, 0.45);
+  color: #fde68a;
+}
+
+.reveal-step-pill.current {
+  background: #facc15;
+  border-color: #facc15;
+  color: #0b0e12;
+  transform: scale(1.04);
+}
+
+.reveal-step-pill.is-gold.reached {
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.55);
+}
+
+.reveal-champ-mascot-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.reveal-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.36) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.pixel-pedestal {
+  width: 68%;
+  height: 5px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  filter: blur(1px);
+}
+
+.reveal-mini-mascot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reveal-building {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: rgba(250, 204, 21, 0.08);
+  border: 1px dashed rgba(250, 204, 21, 0.4);
+}
+
+.reveal-building.is-climax {
+  background: rgba(250, 204, 21, 0.18);
+  border-style: solid;
+  border-color: #facc15;
+  color: #fef08a;
+  font-size: 14px;
+}

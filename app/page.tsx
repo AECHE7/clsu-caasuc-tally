@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useTally, asOf, ago, ageMs } from "@/lib/useTally";
+import { useTally, asOf, ago, ageMs, type Tally } from "@/lib/useTally";
 import { buildClusterLeaders, type CompetitionResult } from "@/lib/standings";
 import BrandLogo from "@/components/BrandLogo";
 import FestivalLogo from "@/components/FestivalLogo";
@@ -75,7 +75,51 @@ function getFestivalStatusLabel(): string | null {
 }
 
 export default function Home() {
-  const { data, error, paused, offline, resume, retry } = useTally(30_000);
+  const { data: polledData, error, paused, offline, resume, retry } = useTally(30_000);
+  const [streamData, setStreamData] = useState<Tally | null>(null);
+  const data =
+    streamData && (!polledData || streamData.updatedAt >= polledData.updatedAt)
+      ? streamData
+      : polledData;
+
+  // Visibility-gated real-time SSE stream so phones receive Incoming Calls & new results
+  // within seconds without ever needing a hard refresh (closes automatically when tab hidden/paused)
+  useEffect(() => {
+    if (paused || offline || typeof EventSource === "undefined") return;
+    let es: EventSource | null = null;
+    const connect = () => {
+      if (document.visibilityState !== "visible" || es) return;
+      try {
+        es = new EventSource("/api/stream");
+        es.addEventListener("standings", (ev) => {
+          try {
+            const parsed = JSON.parse((ev as MessageEvent).data) as Tally;
+            if (parsed && parsed.ok === true && Array.isArray(parsed.standings)) {
+              setStreamData(parsed);
+            }
+          } catch {
+            // ignore malformed SSE chunk
+          }
+        });
+      } catch {
+        // fallback cleanly to useTally polling
+      }
+    };
+    const disconnect = () => {
+      es?.close();
+      es = null;
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") connect();
+      else disconnect();
+    };
+    connect();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      disconnect();
+    };
+  }, [paused, offline]);
   const navRef = useRef<HTMLElement | null>(null);
   const [tab, setTabState] = useState<ViewTab>("overview");
   const [cluster, setCluster] = useState<string>("All");
@@ -1415,6 +1459,7 @@ export default function Home() {
           incomingEvent && dismissedIncoming !== incomingEvent ? incomingEvent : null
         }
         revealResult={revealResult}
+        topSchools={standings.slice(0, 3).map((s) => s.school)}
         onDismissReveal={() => setRevealResult(null)}
         onDismissIncoming={() => setDismissedIncoming(incomingEvent)}
       />

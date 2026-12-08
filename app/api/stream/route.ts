@@ -1,5 +1,6 @@
 import { readSheet } from "@/lib/sheets.server";
 import { buildResults, buildStandings } from "@/lib/standings";
+import { getLiveRevision } from "@/lib/liveSignal.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,12 +48,15 @@ export async function GET(req: Request) {
       };
 
       let lastStamp = "";
+      let lastRev = getLiveRevision();
       const pushIfChanged = async (force = false) => {
         try {
           const snap = await fetchSnapshot();
-          const sig = `${snap.updatedAt}|${snap.counts.published}|${snap.banner ?? ""}|${snap.incomingEvent ?? ""}|${snap.holdStandings}`;
-          if (force || sig !== lastStamp) {
+          const rev = getLiveRevision();
+          const sig = `${snap.updatedAt}|${snap.counts.published}|${snap.banner ?? ""}|${snap.incomingEvent ?? ""}|${snap.holdStandings}|${rev}`;
+          if (force || sig !== lastStamp || rev !== lastRev) {
             lastStamp = sig;
+            lastRev = rev;
             send("standings", snap);
           } else {
             send("ping", { at: Date.now() });
@@ -79,7 +83,7 @@ export async function GET(req: Request) {
           return;
         }
         await pushIfChanged(false);
-      }, 15_000);
+      }, 8_000);
 
       req.signal.addEventListener("abort", () => {
         closed = true;
