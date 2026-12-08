@@ -4586,3 +4586,173 @@ button.primary,
     font-size: 12px;
   }
 }
+
+/* ---------- Ceremony Banner, Kill-Switch Hold, Remaining Pill & Mobile Encoder Cards ---------- */
+.pill-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.pill-btn:hover {
+  border-color: var(--brand-orange);
+  background: rgba(245, 179, 36, 0.22);
+}
+
+.ceremony-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--brand-orange);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.d-banner {
+  background: rgba(245, 179, 36, 0.16);
+  border: 1px solid var(--brand-orange);
+  border-radius: var(--radius-md);
+  padding: 0.9vh 1.4vw;
+  font-size: 1.9vh;
+  font-weight: 700;
+  color: #f4f7fa;
+  text-align: center;
+}
+
+.d-hold-card {
+  flex: 1;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4vh 3vw;
+}
+
+.d-hold-card h2 {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 3.4vh;
+  margin: 0.6vh 0 1vh;
+}
+
+.d-hold-card p {
+  max-width: 560px;
+  font-size: 2vh;
+  color: var(--ink-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Participating SUCs checklist in /encode */
+.part-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.part-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.part-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.part-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.part-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.part-chip {
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  min-height: 32px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-sunken);
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.part-chip.on {
+  background: var(--emerald-soft);
+  border-color: var(--brand-emerald);
+  color: var(--state-live);
+}
+
+/* Mobile-First 2-Line Winner Cards on /encode (< 680px) */
+@media (max-width: 680px) {
+  .encode-row {
+    display: grid;
+    grid-template-columns: 68px 1fr auto 34px;
+    gap: 7px;
+    padding: 10px;
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken);
+    border: 1px solid var(--line-soft);
+  }
+
+  .encode-row .rank-select {
+    width: 100%;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .encode-row .school-select {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .encode-row .pts-pill {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 60px;
+    padding: 6px 7px;
+  }
+
+  .encode-row .remove-btn {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .encode-row .entry-input {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    background: var(--surface-raised);
+  }
+
+  .encode-row .override-input {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    background: var(--surface-raised);
+  }
+}

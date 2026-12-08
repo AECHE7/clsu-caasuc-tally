@@ -182,10 +182,28 @@ export default function Display() {
         </div>
       </header>
 
+      {/* Sheet-Driven Ceremony Announcement Banner */}
+      {shownData?.banner && (
+        <div className="d-banner" role="status" aria-live="polite">
+          {shownData.banner}
+        </div>
+      )}
+
       {/* Main Two-Column Broadcast Grid */}
       <div className="d-grid">
         <div className="d-main">
-          {shownData && <StandingsTable rows={shownData.standings} compact />}
+          {shownData?.holdStandings ? (
+            <div className="d-hold-card">
+              <div className="d-card-label">Verification in Progress</div>
+              <h2>Standings Paused Briefly</h2>
+              <p>
+                {shownData.banner ??
+                  "The CAASUC 3 Tabulation Committee is verifying final results. Live standings will resume automatically."}
+              </p>
+            </div>
+          ) : (
+            shownData && <StandingsTable rows={shownData.standings} compact />
+          )}
         </div>
 
         <aside className="d-side" aria-label="Live progress, latest winner, and audience QR">

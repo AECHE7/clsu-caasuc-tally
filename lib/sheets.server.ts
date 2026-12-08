@@ -7,6 +7,8 @@ type ScriptPayload = {
   error?: string;
   updatedAt?: string;
   pollMs?: number;
+  banner?: string | null;
+  holdStandings?: boolean;
   schools?: unknown[][];
   competitions?: unknown[][];
   results?: unknown[][];
@@ -69,10 +71,23 @@ async function fetchFromScript(mode: "public" | "admin"): Promise<ScriptPayload>
 /** Reads the live sheet through Apps Script. Server-side only. */
 export async function readSheet(
   mode: "public" | "admin" = "public",
-): Promise<SheetData & { sourceUpdatedAt: string | null; pollMs: number | null }> {
+): Promise<
+  SheetData & {
+    sourceUpdatedAt: string | null;
+    pollMs: number | null;
+    banner: string | null;
+    holdStandings: boolean;
+  }
+> {
   if (process.env.DEMO_MODE === "1") {
     const { demoSheet } = await import("./demo");
-    return { ...demoSheet(), sourceUpdatedAt: new Date().toISOString(), pollMs: null };
+    return {
+      ...demoSheet(),
+      sourceUpdatedAt: new Date().toISOString(),
+      pollMs: null,
+      banner: null,
+      holdStandings: false,
+    };
   }
   const payload = await fetchFromScript(mode);
   return {
@@ -84,5 +99,7 @@ export async function readSheet(
     ),
     sourceUpdatedAt: payload.updatedAt ?? null,
     pollMs: typeof payload.pollMs === "number" ? payload.pollMs : null,
+    banner: typeof payload.banner === "string" && payload.banner.trim() ? payload.banner.trim() : null,
+    holdStandings: payload.holdStandings === true,
   };
 }

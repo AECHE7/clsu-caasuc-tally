@@ -17,7 +17,18 @@ let lastGood: { body: string; at: number } | null = null;
 let inFlight: Promise<string> | null = null;
 
 async function build(): Promise<string> {
-  const { schools, competitions, rows, news, warnings, counts, sourceUpdatedAt, pollMs } = await readSheet();
+  const {
+    schools,
+    competitions,
+    rows,
+    news,
+    warnings,
+    counts,
+    sourceUpdatedAt,
+    pollMs,
+    banner,
+    holdStandings,
+  } = await readSheet();
   return JSON.stringify({
     ok: true,
     // When the sheet was read, not when this JSON was assembled — the client
@@ -25,6 +36,8 @@ async function build(): Promise<string> {
     updatedAt: sourceUpdatedAt ?? new Date().toISOString(),
     eventName: process.env.NEXT_PUBLIC_EVENT_NAME ?? "CAASUC 3 RCAF 2026",
     pollMs,
+    banner,
+    holdStandings,
     standings: buildStandings(rows, schools),
     results: buildResults(rows, schools),
     competitions,

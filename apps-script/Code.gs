@@ -16,6 +16,10 @@
  *        POLL_MS            optional, e.g. 60000 — changes how often every
  *                           viewer polls, WITHOUT redeploying anything. This is
  *                           the dial to turn if request usage climbs mid-event.
+ *        BANNER_TEXT        optional ceremony banner shown on / and /display,
+ *                           e.g. "Awarding in progress — updates follow each announcement"
+ *        HOLD_STANDINGS     optional ("true") — emergency kill-switch to pause
+ *                           displaying standings during a judge recount.
  *   2. Deploy ▸ New deployment ▸ Web app
  *        Execute as:      Me
  *        Who has access:  Anyone                  <- NOT "Anyone with Google account"
@@ -64,6 +68,9 @@ function clean_(rows) {
 function buildPayload_(mode) {
   var props = PropertiesService.getScriptProperties();
   var pollMs = Number(props.getProperty('POLL_MS'));
+  var bannerText = String(props.getProperty('BANNER_TEXT') || '').trim();
+  var holdRaw = String(props.getProperty('HOLD_STANDINGS') || '').trim().toUpperCase();
+  var holdStandings = holdRaw === 'TRUE' || holdRaw === '1' || holdRaw === 'YES';
   var results = clean_(readTab_(SHEET_RESULTS, 9));
   var competitions = clean_(readTab_(SHEET_COMPETITIONS, 7));
 
@@ -92,6 +99,8 @@ function buildPayload_(mode) {
     mode: mode,
     updatedAt: new Date().toISOString(),
     pollMs: pollMs > 0 ? pollMs : null,
+    banner: bannerText || null,
+    holdStandings: holdStandings,
     schools: clean_(readTab_(SHEET_SCHOOLS, 4)),
     competitions: competitions,
     results: results,
@@ -254,6 +263,29 @@ function doPost(e) {
       }
       CacheService.getScriptCache().remove(CACHE_KEY + ':public');
       return json_({ ok: true, action: p.action, rowNumber: nr });
+    }
+
+    // Action 5: update participating SUCs in COMPETITIONS column G for an event
+    if (p.action === 'setParticipants') {
+      var targetComp = String(p.competition || '').trim().toUpperCase();
+      var partList = String(p.participants || '').trim().toUpperCase();
+      if (!targetComp) return json_({ ok: false, error: 'Competition name is required' });
+      var cSheet = SpreadsheetApp.getActive().getSheetByName(SHEET_COMPETITIONS);
+      if (!cSheet) return json_({ ok: false, error: 'Missing tab: ' + SHEET_COMPETITIONS });
+      var cLast = cSheet.getLastRow();
+      if (cLast < 2) return json_({ ok: false, error: 'No competitions in tab' });
+      var cNames = cSheet.getRange(2, 3, cLast - 1, 1).getValues();
+      var foundRow = -1;
+      for (var ci = 0; ci < cNames.length; ci++) {
+        if (String(cNames[ci][0] || '').trim().toUpperCase() === targetComp) {
+          foundRow = ci + 2;
+          break;
+        }
+      }
+      if (foundRow === -1) return json_({ ok: false, error: 'Competition not found: ' + p.competition });
+      cSheet.getRange(foundRow, 7).setValue(partList || 'ALL');
+      CacheService.getScriptCache().remove(CACHE_KEY + ':public');
+      return json_({ ok: true, action: 'setParticipants', competition: p.competition, rowNumber: foundRow, participants: partList || 'ALL' });
     }
 
     var incoming = Array.isArray(p.rows) && p.rows.length > 0 ? p.rows : [p];

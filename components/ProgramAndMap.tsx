@@ -125,16 +125,23 @@ export default function ProgramAndMap({
   competitions,
   publishedSet,
   pinnedSchool = null,
+  initialStatus = "all",
   onJumpToEvent,
 }: {
   competitions: CompetitionMeta[];
   publishedSet: Set<string>;
   pinnedSchool?: string | null;
+  initialStatus?: "all" | "pending";
   onJumpToEvent: (name: string) => void;
 }) {
   const [mapMode, setMapMode] = useState<"official" | "google">("official");
   const [selectedDay, setSelectedDay] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "published">(initialStatus);
   const [selectedVenue, setSelectedVenue] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStatusFilter(initialStatus);
+  }, [initialStatus]);
   const [lightboxOpen, setLightboxOpen] = useState<boolean>(false);
   const [zoomed, setZoomed] = useState<boolean>(false);
   const [todayId, setTodayId] = useState<string | null>(null);
@@ -355,6 +362,33 @@ export default function ProgramAndMap({
           directly to their winners.
         </p>
 
+        <div className="chips" style={{ marginBottom: 10 }}>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={statusFilter === "all"}
+            onClick={() => setStatusFilter("all")}
+          >
+            All ({competitions.length})
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={statusFilter === "pending"}
+            onClick={() => setStatusFilter("pending")}
+          >
+            Pending ({Math.max(0, competitions.length - publishedSet.size)})
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={statusFilter === "published"}
+            onClick={() => setStatusFilter("published")}
+          >
+            Published ({publishedSet.size})
+          </button>
+        </div>
+
         <div className="chips" style={{ marginBottom: 16 }}>
           <button
             type="button"
@@ -382,17 +416,23 @@ export default function ProgramAndMap({
           const dayComps = competitions.filter((c) => {
             const matchesDay = c.schedule.toLowerCase().includes(day.id.toLowerCase());
             if (!matchesDay) return false;
+            const isDone = publishedSet.has(c.name.toUpperCase());
+            if (statusFilter === "pending" && isDone) return false;
+            if (statusFilter === "published" && !isDone) return false;
             if (activeVenue) {
               return c.schedule.toLowerCase().includes(activeVenue.match.toLowerCase());
             }
             return true;
           });
-          const dayCeremonies = day.ceremonies.filter((c) => {
-            if (!activeVenue) return true;
-            return c.venue.toLowerCase().includes(activeVenue.match.toLowerCase());
-          });
+          const dayCeremonies =
+            statusFilter !== "all"
+              ? []
+              : day.ceremonies.filter((c) => {
+                  if (!activeVenue) return true;
+                  return c.venue.toLowerCase().includes(activeVenue.match.toLowerCase());
+                });
 
-          if (activeVenue && dayComps.length === 0 && dayCeremonies.length === 0) {
+          if ((activeVenue || statusFilter !== "all") && dayComps.length === 0 && dayCeremonies.length === 0) {
             return null;
           }
 

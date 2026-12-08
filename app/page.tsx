@@ -79,6 +79,7 @@ export default function Home() {
   const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
   const [festivalStatus, setFestivalStatus] = useState<string | null>(null);
   const [showScoring, setShowScoring] = useState<boolean>(false);
+  const [schedulePendingOnly, setSchedulePendingOnly] = useState<boolean>(false);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -215,8 +216,11 @@ export default function Home() {
   const competitions = data?.competitions ?? [];
   const news = data?.news ?? [];
   const totalComps = data?.totalCompetitions ?? (competitions.length || 30);
+  const remainingComps = Math.max(0, totalComps - results.length);
   const progressPct =
     totalComps > 0 ? Math.min(100, Math.round((results.length / totalComps) * 100)) : 0;
+  const ceremonyBanner = data?.banner ?? null;
+  const holdStandings = data?.holdStandings === true;
 
   const publishedSet = useMemo(
     () => new Set(results.map((r) => r.competition.toUpperCase())),
@@ -454,12 +458,32 @@ export default function Home() {
               <strong>
                 {results.length} / {totalComps} events
               </strong>
+              {remainingComps > 0 && (
+                <button
+                  type="button"
+                  className="pill pill-btn"
+                  onClick={() => {
+                    setSchedulePendingOnly(true);
+                    setTab("schedule", true);
+                  }}
+                >
+                  {remainingComps} left
+                </button>
+              )}
               {festivalStatus && <span className="pill">{festivalStatus}</span>}
               <span title={asOf(data.updatedAt)}>Updated {ago(data.updatedAt)}</span>
             </div>
             <div className="status-strip-bar" aria-label={`${progressPct}% completed`}>
               <div className="festival-progress-fill" style={{ width: `${progressPct}%` }} />
             </div>
+          </div>
+        )}
+
+        {/* Sheet-Driven Ceremony Announcement Banner (zero-redeploy via BANNER_TEXT) */}
+        {ceremonyBanner && (
+          <div className="ceremony-banner rise-card" role="status" aria-live="polite">
+            <IconInfo size={16} />
+            <span>{ceremonyBanner}</span>
           </div>
         )}
 
@@ -491,8 +515,19 @@ export default function Home() {
           </div>
         )}
 
+        {/* Emergency Kill-Switch Hold Card (zero-redeploy via HOLD_STANDINGS=true) */}
+        {data && holdStandings && (tab === "overview" || tab === "standings") && (
+          <div className="standby" style={{ marginBottom: 18 }}>
+            <h3>Standings Temporarily Paused for Verification</h3>
+            <p>
+              {ceremonyBanner ??
+                "The CAASUC 3 Tabulation Committee is verifying results. Live standings will resume automatically once confirmed."}
+            </p>
+          </div>
+        )}
+
         {/* Hero Followed School Card (or Overall Leader fallback) — First Content Above the Fold */}
-        {data && (tab === "overview" || tab === "standings") && (followedInfo || leader) && (
+        {data && !holdStandings && (tab === "overview" || tab === "standings") && (followedInfo || leader) && (
           <section
             className={"my-school-card rise-card" + (!followedInfo ? " is-leader-fallback" : "")}
             aria-label={followedInfo ? `Followed school: ${followedInfo.row.school}` : "Overall leader"}
@@ -631,7 +666,7 @@ export default function Home() {
         {data && (
           <>
             {/* Compact 3-Tile Stepped Podium */}
-            {(tab === "overview" || tab === "standings") && steppedPodium.length > 0 && (
+            {!holdStandings && (tab === "overview" || tab === "standings") && steppedPodium.length > 0 && (
               <div className={"podium stepped compact-podium" + (steppedPodium.length === 3 ? " three" : "")}>
                 {steppedPodium.map(({ s, slot }) => (
                   <div
@@ -698,7 +733,7 @@ export default function Home() {
             )}
 
             {/* Medal Table */}
-            {(tab === "overview" || tab === "standings") && (
+            {!holdStandings && (tab === "overview" || tab === "standings") && (
               <>
                 <div className="section-head">
                   <h2>Overall standings</h2>
@@ -739,6 +774,7 @@ export default function Home() {
                 competitions={competitions}
                 publishedSet={publishedSet}
                 pinnedSchool={pinnedSchool || null}
+                initialStatus={schedulePendingOnly ? "pending" : "all"}
                 onJumpToEvent={jumpToEvent}
               />
             )}

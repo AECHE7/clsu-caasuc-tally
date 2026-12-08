@@ -29,6 +29,7 @@ export type CompetitionMeta = {
   cluster: string;
   scale: Scale;
   schedule: string;
+  participants?: string[];
 };
 
 export type NewsItem = {
@@ -95,7 +96,7 @@ export function parseSheet(
     });
     // Skip footer note rows that have no competition ID in column A
     if (id) {
-      competitions.push({ name, cluster, scale, schedule });
+      competitions.push({ name, cluster, scale, schedule, participants });
     }
   }
 

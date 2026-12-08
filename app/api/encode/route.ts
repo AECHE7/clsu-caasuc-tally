@@ -34,6 +34,7 @@ type EncodePayload =
     }
   | { action: "retractNews"; rowNumber: number }
   | { action: "setNewsPublished"; rowNumber: number; published: boolean }
+  | { action: "setParticipants"; competition: string; participants: string }
   | { action?: "append"; rows: EncodeRowInput[] };
 
 export async function POST(req: Request) {
@@ -127,6 +128,18 @@ export async function POST(req: Request) {
       action: "setNewsPublished",
       rowNumber: body.rowNumber,
       published: Boolean(body.published),
+    };
+  } else if (body.action === "setParticipants") {
+    const comp = String(body.competition ?? "").trim().slice(0, 140);
+    const parts = String(body.participants ?? "").trim().toUpperCase().slice(0, 200);
+    if (!comp) {
+      return Response.json({ ok: false, error: "Competition name is required." }, { status: 400 });
+    }
+    forward = {
+      token: adminToken,
+      action: "setParticipants",
+      competition: comp,
+      participants: parts || "ALL",
     };
   } else {
     const rawRows = Array.isArray(body.rows) ? body.rows : [];

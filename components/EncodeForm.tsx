@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { pointsFor, type ResultRow, type School } from "@/lib/standings";
 import type { CompetitionMeta } from "@/lib/sheets";
 import SchoolBadge from "./SchoolBadge";
+import { IconCheck, IconCopy } from "./Icons";
 
 type DraftRow = {
   id: number;
@@ -52,6 +53,11 @@ export default function EncodeForm({
   const [busyRow, setBusyRow] = useState<number | null>(null);
   const [confirmRow, setConfirmRow] = useState<number | null>(null);
   const [status, setStatus] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
+  const [lastSummary, setLastSummary] = useState<string | null>(null);
+  const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
+  const [partCodes, setPartCodes] = useState<string[]>([]);
+  const [partDirty, setPartDirty] = useState<boolean>(false);
+  const [savingParts, setSavingParts] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -80,6 +86,55 @@ export default function EncodeForm({
   const selectedMeta = competitions.find((c) => c.name === competition) ?? null;
   const scale = selectedMeta?.scale ?? "default";
   const schoolByCode = useMemo(() => new Map(schools.map((s) => [s.code, s])), [schools]);
+
+  // Sync participating SUCs chips whenever the selected competition changes
+  useEffect(() => {
+    const allCodes = schools.map((s) => s.code);
+    const metaParts = selectedMeta?.participants;
+    setPartCodes(metaParts && metaParts.length > 0 ? metaParts : allCodes);
+    setPartDirty(false);
+  }, [competition, selectedMeta, schools]);
+
+  const togglePart = (code: string) => {
+    setPartCodes((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+    setPartDirty(true);
+  };
+
+  const saveParticipants = async () => {
+    if (!competition) return;
+    setSavingParts(true);
+    setStatus(null);
+    try {
+      const allSelected = partCodes.length === schools.length;
+      const ordered = schools.map((s) => s.code).filter((c) => partCodes.includes(c));
+      const res = await fetch("/api/encode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "setParticipants",
+          competition,
+          participants: allSelected ? "ALL" : ordered.join(","),
+        }),
+      });
+      const json = (await res.json()) as { ok: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      setPartDirty(false);
+      setStatus({
+        kind: "ok",
+        msg: `Saved participating SUCs for "${competition}" (${ordered.length}/${schools.length}).`,
+      });
+      router.refresh();
+    } catch (err) {
+      setStatus({
+        kind: "err",
+        msg: err instanceof Error ? err.message : "Could not save participants.",
+      });
+    } finally {
+      setSavingParts(false);
+    }
+  };
 
   // Existing non-derived rows in the Google Sheet for this competition
   const alreadyEncoded = useMemo(
@@ -244,6 +299,15 @@ export default function EncodeForm({
       const rangeMsg = json.startRow
         ? ` (RESULTS rows ${json.startRow}–${json.startRow + (json.count ?? validation.filled.length) - 1})`
         : "";
+      const summaryLines = [
+        `CAASUC 3 RCAF 2026 — ${competition} (${selectedMeta?.cluster ?? cluster})`,
+        ...[...validation.filled]
+          .sort((a, b) => a.rank - b.rank)
+          .map((r) => `#${r.rank} ${r.school}${r.entry.trim() ? ` — ${r.entry.trim()}` : ""}`),
+        `Live tally: ${window.location.origin}`,
+      ];
+      setLastSummary(summaryLines.join("\n"));
+      setCopiedSummary(false);
       setSubmitState("written");
       setStatus({
         kind: "ok",
@@ -347,9 +411,61 @@ export default function EncodeForm({
             <span className="pill">
               {scale === "talent"
                 ? "Talent scale · 5 / 4 / 3 / 2 / 1"
-                : "Standard scale · 10 / 8 / 6 / 4 / 2 · +1 for 6th–13th"}
+                : "Standard scale · 10 / 8 / 6 / 4 / 2 · +1 for 6th–12th"}
             </span>
             {selectedMeta.schedule && <span className="muted">{selectedMeta.schedule}</span>}
+          </div>
+        )}
+
+        {/* Participating SUCs Checklist (prevents +1 participation point drift) */}
+        {selectedMeta && scale !== "talent" && schools.length > 0 && (
+          <div className="part-box">
+            <div className="part-head">
+              <span className="part-title">
+                Participating SUCs ({partCodes.length} / {schools.length})
+              </span>
+              <div className="part-actions">
+                {partCodes.length < schools.length && (
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={() => {
+                      setPartCodes(schools.map((s) => s.code));
+                      setPartDirty(true);
+                    }}
+                  >
+                    Select all {schools.length}
+                  </button>
+                )}
+                {partDirty && (
+                  <button
+                    type="button"
+                    className="primary"
+                    style={{ padding: "5px 11px", fontSize: 12 }}
+                    disabled={savingParts}
+                    onClick={saveParticipants}
+                  >
+                    {savingParts ? "Saving…" : "Save participants"}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="part-chips">
+              {schools.map((s) => {
+                const on = partCodes.includes(s.code);
+                return (
+                  <button
+                    key={s.code}
+                    type="button"
+                    className={"part-chip" + (on ? " on" : "")}
+                    aria-pressed={on}
+                    onClick={() => togglePart(s.code)}
+                  >
+                    {s.code}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -452,6 +568,7 @@ export default function EncodeForm({
 
                 <select
                   aria-label="University"
+                  className="school-select"
                   value={r.school}
                   onChange={(e) => updateRow(r.id, { school: e.target.value })}
                 >
@@ -465,6 +582,7 @@ export default function EncodeForm({
 
                 <input
                   type="text"
+                  className="entry-input"
                   placeholder="Title / performer / group (optional)"
                   value={r.entry}
                   onChange={(e) => updateRow(r.id, { entry: e.target.value })}
@@ -596,8 +714,31 @@ export default function EncodeForm({
       </div>
 
       {status && (
-        <div className={"notice " + (status.kind === "ok" ? "ok-notice" : "err-notice")}>
-          <strong>{status.kind === "ok" ? "Written:" : "Failed:"}</strong> {status.msg}
+        <div
+          className={"notice " + (status.kind === "ok" ? "ok-notice" : "err-notice")}
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}
+        >
+          <span>
+            <strong>{status.kind === "ok" ? "Saved:" : "Failed:"}</strong> {status.msg}
+          </span>
+          {status.kind === "ok" && lastSummary && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(lastSummary);
+                  setCopiedSummary(true);
+                  setTimeout(() => setCopiedSummary(false), 2400);
+                } catch {
+                  // clipboard blocked
+                }
+              }}
+            >
+              {copiedSummary ? <IconCheck size={13} /> : <IconCopy size={13} />}
+              <span>{copiedSummary ? "Copied for chat" : "Copy result for chat"}</span>
+            </button>
+          )}
         </div>
       )}
     </form>
