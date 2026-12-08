@@ -1152,8 +1152,12 @@ export default function MascotArcade({
                   >
                     <span className="match-card-inner">
                       <span className="match-card-back">
-                        <span className="match-back-emblem">C3</span>
-                        <span className="match-back-sub">RCAF</span>
+                        <img
+                          src="/logos/rcaf-2026-logo.png"
+                          alt="CAASUC 3 RCAF 2026"
+                          className="match-back-logo"
+                          draggable={false}
+                        />
                       </span>
                       <span className="match-card-front">
                         <MascotSprite
