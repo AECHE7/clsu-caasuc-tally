@@ -30,6 +30,27 @@ type Collectible = {
 };
 type FloatText = { x: number; y: number; text: string; color: string; life: number };
 
+type MatchCard = {
+  uid: number;
+  code: string;
+  flipped: boolean;
+  matched: boolean;
+};
+
+function buildMatchDeck(favoriteSchool: string): MatchCard[] {
+  const others = SUC_CODES.filter((c) => c !== favoriteSchool).sort(
+    () => Math.random() - 0.5,
+  );
+  const chosen = [favoriteSchool, ...others.slice(0, 7)];
+  const doubled = [...chosen, ...chosen].sort(() => Math.random() - 0.5);
+  return doubled.map((code, uid) => ({
+    uid,
+    code,
+    flipped: false,
+    matched: false,
+  }));
+}
+
 const CANVAS_W = 640;
 const CANVAS_H = 380;
 const GROUND_Y = 324;
@@ -53,6 +74,16 @@ export default function MascotArcade({
   const [summary, setSummary] = useState<RunSummary | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [matchCards, setMatchCards] = useState<MatchCard[]>([]);
+  const [matchLock, setMatchLock] = useState(false);
+  const matchFirstRef = useRef<number | null>(null);
+  const matchStateRef = useRef({
+    score: 0,
+    pairs: 0,
+    combo: 0,
+    maxCombo: 0,
+    timeLeft: 60,
+  });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spriteImgRef = useRef<HTMLImageElement | null>(null);
@@ -146,6 +177,26 @@ export default function MascotArcade({
   }, []);
 
   const startGame = useCallback(() => {
+    if (gameRef.current === "match") {
+      const deck = buildMatchDeck(profileRef.current.school);
+      setMatchCards(deck);
+      setMatchLock(false);
+      matchFirstRef.current = null;
+      matchStateRef.current = {
+        score: 0,
+        pairs: 0,
+        combo: 0,
+        maxCombo: 0,
+        timeLeft: 60,
+      };
+      setSummary(null);
+      setShareMsg(null);
+      setHud({ score: 0, combo: 0, fever: 0, timeLeft: 60, lives: 3 });
+      setStatus("playing");
+      statusRef.current = "playing";
+      return;
+    }
+
     const isDash = gameRef.current === "dash";
     engRef.current = {
       score: 0,
@@ -178,6 +229,106 @@ export default function MascotArcade({
     setStatus("playing");
     statusRef.current = "playing";
   }, []);
+
+  const finishMatchRun = useCallback((bonusPts = 0) => {
+    const m = matchStateRef.current;
+    const totalScore = m.score + bonusPts;
+    setStatus("gameover");
+    statusRef.current = "gameover";
+    const { updated, summary: runSum } = evaluateRun(profileRef.current, {
+      game: "match",
+      school: profileRef.current.school,
+      score: totalScore,
+      golds: m.pairs,
+      silvers: 0,
+      bronzes: 0,
+      maxCombo: m.maxCombo,
+    });
+    setProfile(updated);
+    profileRef.current = updated;
+    setHud((h) => ({ ...h, score: totalScore }));
+    setSummary(runSum);
+    setShareMsg(null);
+  }, []);
+
+  // Countdown timer for Mascot Match (auto-pauses when live reveal pauses the game)
+  useEffect(() => {
+    if (game !== "match" || status !== "playing") return;
+    const id = window.setInterval(() => {
+      if (statusRef.current !== "playing" || gameRef.current !== "match") return;
+      matchStateRef.current.timeLeft = Math.max(0, matchStateRef.current.timeLeft - 1);
+      const t = matchStateRef.current.timeLeft;
+      setHud((h) => ({ ...h, timeLeft: t }));
+      if (t <= 0) {
+        window.clearInterval(id);
+        finishMatchRun(0);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [game, status, finishMatchRun]);
+
+  const handleFlipMatchCard = (uid: number) => {
+    if (status !== "playing" || matchLock) return;
+    const target = matchCards.find((c) => c.uid === uid);
+    if (!target || target.flipped || target.matched) return;
+
+    const firstUid = matchFirstRef.current;
+    if (firstUid === null) {
+      matchFirstRef.current = uid;
+      setMatchCards((prev) =>
+        prev.map((c) => (c.uid === uid ? { ...c, flipped: true } : c)),
+      );
+      return;
+    }
+
+    const firstCard = matchCards.find((c) => c.uid === firstUid);
+    if (!firstCard) {
+      matchFirstRef.current = null;
+      return;
+    }
+
+    // Flip second card
+    setMatchCards((prev) =>
+      prev.map((c) => (c.uid === uid ? { ...c, flipped: true } : c)),
+    );
+    setMatchLock(true);
+    matchFirstRef.current = null;
+
+    if (firstCard.code === target.code) {
+      // Matched!
+      const m = matchStateRef.current;
+      m.combo += 1;
+      if (m.combo > m.maxCombo) m.maxCombo = m.combo;
+      m.pairs += 1;
+      m.score += 30 + (m.combo - 1) * 15;
+      setHud((h) => ({ ...h, score: m.score, combo: m.combo }));
+
+      window.setTimeout(() => {
+        setMatchCards((prev) =>
+          prev.map((c) =>
+            c.uid === firstUid || c.uid === uid ? { ...c, matched: true } : c,
+          ),
+        );
+        setMatchLock(false);
+        if (m.pairs >= 8) {
+          const speedBonus = m.timeLeft * 5;
+          finishMatchRun(speedBonus);
+        }
+      }, 260);
+    } else {
+      // Mismatch — flip both back after brief peek
+      matchStateRef.current.combo = 0;
+      setHud((h) => ({ ...h, combo: 0 }));
+      window.setTimeout(() => {
+        setMatchCards((prev) =>
+          prev.map((c) =>
+            c.uid === firstUid || c.uid === uid ? { ...c, flipped: false } : c,
+          ),
+        );
+        setMatchLock(false);
+      }, 620);
+    }
+  };
 
   const triggerJump = useCallback(() => {
     if (statusRef.current === "ready" || statusRef.current === "gameover") {
@@ -818,6 +969,16 @@ export default function MascotArcade({
               <strong>Trophy Catch</strong>
               <span>60s Catcher · Best {hydrated ? profile.bestScores.catch : 0}</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={game === "match"}
+              className={"arcade-tab" + (game === "match" ? " active" : "")}
+              onClick={() => handleSwitchGame("match")}
+            >
+              <strong>Mascot Match</strong>
+              <span>4×4 Flip · Best {hydrated ? profile.bestScores.match : 0}</span>
+            </button>
           </div>
         </div>
 
@@ -876,17 +1037,23 @@ export default function MascotArcade({
             <span>COMBO</span>
             <strong className={hud.combo >= 5 ? "hot" : ""}>{hud.combo}×</strong>
           </div>
+          {(game === "catch" || game === "match") && (
+            <div className="arcade-hud-item">
+              <span>TIME</span>
+              <strong>{hud.timeLeft}s</strong>
+            </div>
+          )}
           {game === "catch" && (
-            <>
-              <div className="arcade-hud-item">
-                <span>TIME</span>
-                <strong>{hud.timeLeft}s</strong>
-              </div>
-              <div className="arcade-hud-item">
-                <span>LIVES</span>
-                <strong className="lives">{"♥".repeat(Math.max(0, hud.lives))}</strong>
-              </div>
-            </>
+            <div className="arcade-hud-item">
+              <span>LIVES</span>
+              <strong className="lives">{"♥".repeat(Math.max(0, hud.lives))}</strong>
+            </div>
+          )}
+          {game === "match" && (
+            <div className="arcade-hud-item">
+              <span>PAIRS</span>
+              <strong>{matchCards.filter((c) => c.matched).length / 2}/8</strong>
+            </div>
           )}
           {hud.fever > 0 && (
             <div className="arcade-fever-pill">2× FEVER ({hud.fever}s)</div>
@@ -897,24 +1064,89 @@ export default function MascotArcade({
           </div>
         </div>
 
-        <div className="arcade-canvas-wrap">
-          <canvas
-            ref={canvasRef}
-            width={CANVAS_W}
-            height={CANVAS_H}
-            className="arcade-canvas"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-          />
+        <div className={"arcade-canvas-wrap" + (game === "match" ? " is-match" : "")}>
+          {game === "match" ? (
+            <div className="match-board" aria-label="SUC Mascot Match board">
+              {(matchCards.length > 0
+                ? matchCards
+                : Array.from({ length: 16 }, (_, uid) => ({
+                    uid,
+                    code: SUC_CODES[uid % 8],
+                    flipped: false,
+                    matched: false,
+                  }))
+              ).map(
+                (card) => {
+                  const revealed = card.flipped || card.matched;
+                  const accent = SUC_COLORS[card.code] ?? "#f59e0b";
+                  return (
+                    <button
+                      key={card.uid}
+                      type="button"
+                      className={
+                        "match-card" +
+                        (revealed ? " flipped" : "") +
+                        (card.matched ? " matched" : "")
+                      }
+                      style={{ "--card-accent": accent } as React.CSSProperties}
+                      onClick={() => handleFlipMatchCard(card.uid)}
+                      disabled={status !== "playing" || revealed}
+                      aria-label={
+                        revealed
+                          ? `${card.code} ${MASCOT_MONIKER[card.code]}`
+                          : "Hidden mascot card"
+                      }
+                    >
+                      <span className="match-card-inner">
+                        <span className="match-card-back">
+                          <span className="match-back-emblem">C3</span>
+                          <span className="match-back-sub">RCAF</span>
+                        </span>
+                        <span className="match-card-front">
+                          <MascotSprite
+                            code={card.code}
+                            size={44}
+                            mode={card.matched ? "celebrate" : "idle"}
+                            showFx={card.matched}
+                          />
+                          <strong className="match-front-code">{card.code}</strong>
+                          <span className="match-front-moniker">
+                            {MASCOT_MONIKER[card.code]}
+                          </span>
+                        </span>
+                      </span>
+                    </button>
+                  );
+                },
+              )}
+            </div>
+          ) : (
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_W}
+              height={CANVAS_H}
+              className="arcade-canvas"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+            />
+          )}
 
           {status === "ready" && (
             <div className="arcade-overlay" onClick={startGame}>
               <MascotSprite code={profile.school} size={74} mode="celebrate" />
-              <h3>{game === "dash" ? "Medal Dash" : "Trophy Catch"}</h3>
+              <h3>
+                {game === "dash"
+                  ? "Medal Dash"
+                  : game === "catch"
+                    ? "Trophy Catch"
+                    : "SUC Mascot Match"}
+              </h3>
               <p>
                 {game === "dash"
                   ? "Tap anywhere (or press Space) to jump & double-jump over stage speakers. Collect Gold medals and 2× Torches!"
-                  : "Slide your finger (or mouse / arrow keys) to catch falling medals and 2× Torches. Dodge the red penalty whistles!"}
+                  : game === "catch"
+                    ? "Slide your finger (or mouse / arrow keys) to catch falling medals and 2× Torches. Dodge the red penalty whistles!"
+                    : "Flip cards to match all 8 SUC mascot pairs before the 60s timer ends! Chain streaks for combo bonuses + fast-clear points."}
               </p>
               <button type="button" className="arcade-play-btn" onClick={startGame}>
                 <IconPlay size={16} />
@@ -951,7 +1183,11 @@ export default function MascotArcade({
               <div className="asc-top">
                 <span className="asc-event">CAASUC 3 RCAF 2026 · FAN ARCADE</span>
                 <span className="asc-game">
-                  {summary.game === "dash" ? "MEDAL DASH" : "TROPHY CATCH"}
+                  {summary.game === "dash"
+                    ? "MEDAL DASH"
+                    : summary.game === "catch"
+                      ? "TROPHY CATCH"
+                      : "MASCOT MATCH"}
                 </span>
               </div>
 

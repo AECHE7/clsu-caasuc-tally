@@ -5923,7 +5923,7 @@ button.primary,
 
 .arcade-setup-top {
   display: grid;
-  grid-template-columns: 1fr 1.25fr;
+  grid-template-columns: 0.9fr 1.6fr;
   gap: 14px;
   margin-bottom: 14px;
 }
@@ -5954,7 +5954,7 @@ button.primary,
 
 .arcade-game-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -6443,5 +6443,142 @@ button.primary,
 
   .arcade-badges-grid {
     grid-template-columns: 1fr;
+  }
+
+  .arcade-game-tabs {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- SUC Mascot Match (4x4 3D Card Flip) ---------- */
+.arcade-canvas-wrap.is-match {
+  touch-action: manipulation;
+  padding: 14px;
+  background: radial-gradient(circle at top, #172544 0%, #0b1324 72%);
+}
+
+.match-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.match-card {
+  position: relative;
+  aspect-ratio: 1 / 1.06;
+  padding: 0;
+  border: none;
+  background: transparent;
+  perspective: 800px;
+  cursor: pointer;
+}
+
+.match-card:disabled {
+  cursor: default;
+}
+
+.match-card-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.38s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.match-card.flipped .match-card-inner {
+  transform: rotateY(180deg);
+}
+
+.match-card-back,
+.match-card-front {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.match-card-back {
+  background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+  border: 1.5px solid rgba(250, 204, 21, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.match-card:not(:disabled):hover .match-card-back {
+  border-color: #facc15;
+  transform: translateY(-2px);
+}
+
+.match-back-emblem {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #facc15;
+  line-height: 1;
+}
+
+.match-back-sub {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #94a3b8;
+  margin-top: 3px;
+}
+
+.match-card-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(160deg, #131f36 0%, #0b1220 100%);
+  border: 2px solid color-mix(in srgb, var(--card-accent, #f59e0b) 75%, transparent);
+  color: #f8fafc;
+  gap: 2px;
+}
+
+.match-card.matched .match-card-front {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--card-accent, #f59e0b) 24%, #0f172a) 0%,
+    #0b1220 100%
+  );
+  border-color: var(--card-accent, #f59e0b);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--card-accent, #f59e0b) 42%, transparent);
+}
+
+.match-front-code {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+}
+
+.match-front-moniker {
+  font-size: 9.5px;
+  color: #cbd5e1;
+  line-height: 1.05;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .arcade-canvas-wrap.is-match {
+    padding: 8px;
+  }
+
+  .match-board {
+    gap: 7px;
+  }
+
+  .match-front-moniker {
+    display: none;
   }
 }

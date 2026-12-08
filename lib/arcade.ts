@@ -1,6 +1,6 @@
 import { MASCOT_MONIKER } from "@/components/MascotSprite";
 
-export type ArcadeGameId = "dash" | "catch";
+export type ArcadeGameId = "dash" | "catch" | "match";
 
 export type BadgeDef = {
   id: string;
@@ -45,6 +45,13 @@ export const ARCADE_BADGES: BadgeDef[] = [
     desc: "Score 200+ in Trophy Catch",
     tier: "silver",
     shortIcon: "CAT",
+  },
+  {
+    id: "memory_ace",
+    name: "Memory Ace",
+    desc: "Score 300+ in Mascot Match",
+    tier: "silver",
+    shortIcon: "MEM",
   },
   {
     id: "suc_pride",
@@ -112,7 +119,7 @@ const STORAGE_KEY = "caasuc3_arcade_profile_v1";
 export const DEFAULT_PROFILE: ArcadeProfile = {
   playerName: "",
   school: "CLSU",
-  bestScores: { dash: 0, catch: 0 },
+  bestScores: { dash: 0, catch: 0, match: 0 },
   badges: [],
   schoolsPlayed: [],
   totalRuns: 0,
@@ -136,6 +143,7 @@ export function loadArcadeProfile(): ArcadeProfile {
       bestScores: {
         dash: Number(parsed.bestScores?.dash) || 0,
         catch: Number(parsed.bestScores?.catch) || 0,
+        match: Number(parsed.bestScores?.match) || 0,
       },
       badges: Array.isArray(parsed.badges) ? parsed.badges : [],
       schoolsPlayed: Array.isArray(parsed.schoolsPlayed) ? parsed.schoolsPlayed : [],
@@ -188,6 +196,7 @@ export function evaluateRun(
   if (run.maxCombo >= 10) grant("combo_king");
   if (run.game === "dash" && run.score >= 150) grant("stage_acrobat");
   if (run.game === "catch" && run.score >= 200) grant("quick_hands");
+  if (run.game === "match" && run.score >= 300) grant("memory_ace");
   if (run.score >= 250) grant("suc_pride");
   if (run.score >= 500) grant("festival_legend");
   if (schoolsPlayed.length >= 3) grant("all_star");
@@ -268,7 +277,12 @@ export async function generateShareCardBlob(opts: {
   const accent = SUC_COLORS[opts.school] ?? "#f59e0b";
   const moniker = MASCOT_MONIKER[opts.school] ?? opts.school;
   const tier = getRankTier(opts.score);
-  const gameTitle = opts.game === "dash" ? "MEDAL DASH" : "TROPHY CATCH";
+  const gameTitle =
+    opts.game === "dash"
+      ? "MEDAL DASH"
+      : opts.game === "catch"
+        ? "TROPHY CATCH"
+        : "MASCOT MATCH";
   const displayName = opts.playerName.trim() || "CAASUC 3 Delegate";
 
   // Background gradient
