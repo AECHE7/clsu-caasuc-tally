@@ -5028,15 +5028,16 @@ button.primary,
 
 .incoming-call {
   position: fixed;
-  left: 50%;
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  width: min(94vw, 560px);
-  z-index: 70;
+  top: 64px;
+  left: 12px;
+  right: 12px;
+  margin: 0 auto;
+  max-width: 560px;
+  z-index: 80;
   background: linear-gradient(135deg, #1b1206 0%, #2a1807 50%, #141c27 100%);
   border: 2px solid var(--brand-orange);
   border-radius: var(--radius-lg);
-  padding: 14px 16px;
+  padding: 13px 15px;
   color: #f4f7fa;
   display: flex;
   align-items: center;
@@ -5047,8 +5048,9 @@ button.primary,
 }
 
 .incoming-call.is-projector {
+  top: auto;
   bottom: 24px;
-  width: min(86vw, 820px);
+  max-width: 820px;
   padding: 18px 24px;
 }
 
