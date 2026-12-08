@@ -14,13 +14,15 @@ import PrintableTally from "@/components/PrintableTally";
 import {
   IconArrowRight,
   IconCheck,
-  IconChevronRight,
   IconCopy,
   IconExternal,
+  IconGrid,
   IconHome,
+  IconInfo,
   IconList,
   IconMapPin,
   IconMoon,
+  IconMore,
   IconNews,
   IconPrinter,
   IconRefresh,
@@ -36,7 +38,6 @@ const ProgramAndMap = dynamic(() => import("@/components/ProgramAndMap"), {
   loading: () => <div className="skel skel-table" aria-busy="true" aria-label="Loading program and venue map" />,
 });
 
-const EVENT_DATES = "6–10 December 2026 · NEUST, Cabanatuan City";
 const FESTIVAL_THEME =
   "Sining at Kultura ng Gitnang Luzon — Pamana at Pagkakakilanlan Tungo sa Pandaigdigang Inspirasyon";
 type ViewTab = "overview" | "standings" | "results" | "schedule" | "news" | "categories";
@@ -57,9 +58,9 @@ function getFestivalStatusLabel(): string | null {
       return away === 1 ? "Starts tomorrow" : `Starts in ${away} days`;
     }
     if (today.getTime() <= end.getTime()) {
-      return `Day ${diffDays + 1} of 5 · Live at NEUST`;
+      return `Day ${diffDays + 1} of 5`;
     }
-    return "Festival Complete · Unofficial Final";
+    return "Final";
   } catch {
     return null;
   }
@@ -78,8 +79,26 @@ export default function Home() {
   const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
   const [festivalStatus, setFestivalStatus] = useState<string | null>(null);
   const [showScoring, setShowScoring] = useState<boolean>(false);
-  const [tickerIdx, setTickerIdx] = useState<number>(0);
-  const [tickerPaused, setTickerPaused] = useState<boolean>(false);
+  const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   const setTab = (next: ViewTab, scroll = false) => {
     setTabState(next);
@@ -261,114 +280,30 @@ export default function Home() {
         ? `${leader.points} pts`
         : "Awaiting first event";
 
-  const totalMedals = useMemo(() => {
-    let g = 0,
-      s = 0,
-      b = 0;
-    for (const row of standings) {
-      g += row.medals[0];
-      s += row.medals[1];
-      b += row.medals[2];
-    }
-    return { g, s, b, total: g + s + b };
-  }, [standings]);
-
   const spotlightStanding = selectedSchool
     ? standings.find((s) => s.school === selectedSchool) ?? null
     : null;
 
-  const tickerItems = useMemo(() => {
-    const items: {
-      id: string;
-      badge: string;
-      tone: "news" | "live" | "info";
-      lead: string;
-      text: string;
-      actionLabel: string;
-      onAction: () => void;
-    }[] = [];
-
-    for (const n of news.slice(0, 4)) {
-      items.push({
-        id: `news-${n.rowNumber ?? n.title}`,
-        badge: "News",
-        tone: "news",
-        lead: `${n.source}:`,
-        text: n.title,
-        actionLabel: "Read",
-        onAction: () => setTab("news", true),
-      });
-    }
-
-    for (const c of latest.slice(0, 3)) {
-      items.push({
-        id: `res-${c.competition}`,
-        badge: "Latest Result",
-        tone: "live",
-        lead: `${c.competition}:`,
-        text: c.places
-          .slice(0, 3)
-          .map((p) => `${p.rank}. ${p.school}`)
-          .join(" · "),
-        actionLabel: "Results",
-        onAction: () => jumpToEvent(c.competition),
-      });
-    }
-
-    if (leader) {
-      items.push({
-        id: "leader",
-        badge: "Standings",
-        tone: "live",
-        lead: `${leader.school} leads`,
-        text: `${leader.points} pts (${leader.medals[0]}G · ${leader.medals[1]}S · ${leader.medals[2]}B) · ${leadMargin}`,
-        actionLabel: "Medal Table",
-        onAction: () => setTab("standings", true),
-      });
-    }
-
-    items.push({
-      id: "program",
-      badge: "Program",
-      tone: "info",
-      lead: "CAASUC 3 RCAF 2026",
-      text: "Dec 6–10 at NEUST Cabanatuan City · Awarding: Dec 9, 8:00 PM (Closed Gym)",
-      actionLabel: "Program & Map",
-      onAction: () => setTab("schedule", true),
-    });
-
-    items.push({
-      id: "press",
-      badge: "Press",
-      tone: "news",
-      lead: "The CLSU Collegian:",
-      text: "Follow live delegation coverage, photos & stories on Facebook",
-      actionLabel: "News",
-      onAction: () => setTab("news", true),
-    });
-
-    items.push({
-      id: "map",
-      badge: "Venue Map",
-      tone: "info",
-      lead: "NEUST Sumacab Campus:",
-      text: "View official Venues (A–I) & Delegation Billeting Areas (1–11)",
-      actionLabel: "Open Map",
-      onAction: () => setTab("schedule", true),
-    });
-
-    return items;
-  }, [news, latest, leader, leadMargin]);
-
-  useEffect(() => {
-    if (tickerPaused || tickerItems.length <= 1) return;
-    const t = setInterval(() => {
-      setTickerIdx((prev) => (prev + 1) % tickerItems.length);
-    }, 5000);
-    return () => clearInterval(t);
-  }, [tickerPaused, tickerItems.length]);
-
-  const activeTicker = tickerItems[tickerIdx % tickerItems.length] ?? tickerItems[0];
+  // Followed school hero card data (with exact point gaps above & below)
+  const followedInfo = useMemo(() => {
+    if (!pinnedSchool || standings.length === 0) return null;
+    const idx = standings.findIndex((s) => s.school === pinnedSchool);
+    if (idx === -1) return null;
+    const row = standings[idx];
+    const above = idx > 0 ? standings[idx - 1] : null;
+    const below = idx < standings.length - 1 ? standings[idx + 1] : null;
+    const behindText = above
+      ? above.points === row.points
+        ? `Tied with ${above.school}`
+        : `${above.points - row.points} pts behind ${above.school}`
+      : null;
+    const aheadText = below
+      ? row.points === below.points
+        ? `Tied with ${below.school}`
+        : `+${row.points - below.points} pts ahead of ${below.school}`
+      : null;
+    return { row, behindText, aheadText };
+  }, [pinnedSchool, standings]);
 
   return (
     <>
@@ -377,210 +312,117 @@ export default function Home() {
           Skip to main content
         </a>
 
-      {/* Rotating Top Live Update & News Bar */}
-      {activeTicker && (
-        <div
-          className="top-ticker"
-          role="region"
-          aria-label="Live festival updates"
-          aria-live="polite"
-          onMouseEnter={() => setTickerPaused(true)}
-          onMouseLeave={() => setTickerPaused(false)}
-        >
-          <div className="top-ticker-inner" key={activeTicker.id}>
-            <span className={"ticker-pill " + activeTicker.tone}>{activeTicker.badge}</span>
-            <span className="ticker-text ticker-anim">
-              <strong>{activeTicker.lead}</strong> {activeTicker.text}
-            </span>
-            <button type="button" className="ticker-action" onClick={activeTicker.onAction}>
-              <span>{activeTicker.actionLabel}</span>
-              <IconArrowRight size={13} />
-            </button>
-            {tickerItems.length > 1 && (
-              <>
-                <span className="ticker-count" aria-hidden="true">
-                  {(tickerIdx % tickerItems.length) + 1}/{tickerItems.length}
-                </span>
-                <button
-                  type="button"
-                  className="ticker-next"
-                  onClick={() => setTickerIdx((prev) => (prev + 1) % tickerItems.length)}
-                  aria-label="Next update"
-                  title="Next update"
-                >
-                  <IconChevronRight size={14} />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      <div className="wrap">
-        <header className="masthead">
-          <div className="masthead-top">
-            <div className="brand-lockup">
-              <div className="dual-brand-marks">
-                <FestivalLogo height={58} />
-                <span className="brand-divider" aria-hidden="true" />
-                <BrandLogo size={42} />
-              </div>
-              <div>
-                <div className="eyebrow">Regional Culture and the Arts Festival</div>
-                <h1>{data?.eventName ?? "CAASUC 3 RCAF 2026"}</h1>
-              </div>
-            </div>
-            <div className="header-actions">
-              <button type="button" className="icon-btn" onClick={handleShare}>
-                {copied ? <IconCheck size={14} /> : <IconShare size={14} />}
-                <span>{copied ? "Link copied" : "Share tally"}</span>
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={toggleTheme}
-                aria-label="Toggle light or dark theme"
-              >
-                {theme === "dark" ? <IconSun size={14} /> : <IconMoon size={14} />}
-                <span>{theme === "dark" ? "Light" : "Dark"}</span>
-              </button>
-              <a className="icon-btn" href="/display">
-                <IconTv size={14} />
-                <span>Projector</span>
-              </a>
+      {/* 56px Sticky Top Bar: Brand, Live Badge (stays visible while scrolling), Overflow Menu */}
+      <header className="sticky-topbar">
+        <div className="sticky-topbar-inner">
+          <div className="topbar-brand">
+            <FestivalLogo height={34} />
+            <div className="topbar-title-wrap">
+              <span className="topbar-title">CAASUC 3</span>
+              <span className="topbar-sub">RCAF 2026 · NEUST</span>
             </div>
           </div>
 
-          <p className="dates">
-            {EVENT_DATES}
-            {festivalStatus && <span className="pill" style={{ marginLeft: 10 }}>{festivalStatus}</span>}
-          </p>
-
-          <div className="meta">
+          <div className="topbar-right">
             <span className={"badge" + (stale ? " stale" : error ? " err" : "")}>
               <span className="dot" />
               {error && !data ? "Offline" : stale ? "Stale" : "Live"}
             </span>
-            <span title={asOf(data?.updatedAt)}>Updated {ago(data?.updatedAt)}</span>
-            <button
-              type="button"
-              className="refresh-btn"
-              onClick={retry}
-              aria-label="Refresh live tally"
-              title="Refresh live tally"
-            >
-              <IconRefresh size={13} />
-              <span>Refresh</span>
-            </button>
-            {data && <span>{standings.length} SUCs competing</span>}
-            {standings.length > 0 && (
-              <label className="pin-control" htmlFor="follow-school">
-                <span>Follow:</span>
-                <select
-                  id="follow-school"
-                  name="followSchool"
-                  className="pin-select"
-                  value={pinnedSchool}
-                  onChange={(e) => handlePinSchool(e.target.value)}
-                  aria-label="Follow and highlight a university"
-                >
-                  <option value="">All SUCs</option>
-                  {standings.map((s) => (
-                    <option key={s.school} value={s.school}>
-                      {s.school}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => setShowScoring((v) => !v)}
-            >
-              {showScoring ? "Hide scoring guide" : "How points work"}
-            </button>
-          </div>
 
-          {showScoring && (
-            <div className="scoring-panel rise-card">
-              <div className="scoring-grid">
-                <div>
-                  <div className="kpi-label">Standard Events (Manual Item 15)</div>
-                  <div className="scoring-chips">
-                    <span><strong className="g">1st</strong> 10 pts</span>
-                    <span><strong className="s">2nd</strong> 8 pts</span>
-                    <span><strong className="b">3rd</strong> 6 pts</span>
-                    <span><strong>4th</strong> 4 pts</span>
-                    <span><strong>5th</strong> 2 pts</span>
-                    <span><strong>6th–12th</strong> 1 pt each</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="kpi-label">Talent Competition Exception</div>
-                  <div className="scoring-chips">
-                    <span><strong className="g">1st</strong> 5 pts</span>
-                    <span><strong className="s">2nd</strong> 4 pts</span>
-                    <span><strong className="b">3rd</strong> 3 pts</span>
-                    <span><strong>4th</strong> 2 pts</span>
-                    <span><strong>5th</strong> 1 pt</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </header>
+            <div className="overflow-wrap" ref={menuRef}>
+              <button
+                type="button"
+                className="overflow-trigger"
+                aria-label="More options and sections"
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                onClick={() => setMenuOpen((o) => !o)}
+              >
+                <IconMore size={18} />
+              </button>
 
-        {/* Broadcast KPI Strip */}
-        {data && (
-          <div id="main-content" className="kpi-strip rise-card">
-            <div className="kpi-card">
-              <span className="kpi-label">Events Published</span>
-              <div className="kpi-val">
-                {results.length}
-                <span className="kpi-dim"> / {totalComps}</span>
-              </div>
-              <div className="festival-progress" aria-label={`${progressPct}% completed`}>
-                <div className="festival-progress-fill" style={{ width: `${progressPct}%` }} />
-              </div>
-            </div>
-
-            <div className="kpi-card kpi-card-wide">
-              <span className="kpi-label">Overall Leader</span>
-              {leader ? (
-                <div className="kpi-leader">
-                  <SchoolBadge
-                    code={leader.school}
-                    name={leader.name}
-                    logoUrl={leader.logoUrl}
-                    size={30}
-                  />
-                  <div>
-                    <div className="kpi-val-sm">{leader.school}</div>
-                    <div className="kpi-sub">{leadMargin}</div>
-                  </div>
+              {menuOpen && (
+                <div className="overflow-panel" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="overflow-item"
+                    onClick={() => {
+                      setTab("categories", true);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <IconGrid size={15} />
+                    <span>Categories</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="overflow-item"
+                    onClick={() => {
+                      setShowScoring((v) => !v);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <IconInfo size={15} />
+                    <span>{showScoring ? "Hide scoring guide" : "How points work"}</span>
+                  </button>
+                  <div className="overflow-sep" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="overflow-item"
+                    onClick={() => {
+                      void handleShare();
+                      setMenuOpen(false);
+                    }}
+                  >
+                    {copied ? <IconCheck size={15} /> : <IconShare size={15} />}
+                    <span>{copied ? "Link copied" : "Share tally"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="overflow-item"
+                    onClick={() => {
+                      toggleTheme();
+                      setMenuOpen(false);
+                    }}
+                  >
+                    {theme === "dark" ? <IconSun size={15} /> : <IconMoon size={15} />}
+                    <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="overflow-item"
+                    onClick={() => {
+                      retry();
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <IconRefresh size={15} />
+                    <span>Refresh tally</span>
+                  </button>
+                  <div className="overflow-sep" />
+                  <a
+                    role="menuitem"
+                    className="overflow-item"
+                    href="/display"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <IconTv size={15} />
+                    <span>Projector view</span>
+                  </a>
                 </div>
-              ) : (
-                <>
-                  <div className="kpi-val-sm">—</div>
-                  <div className="kpi-sub">Awaiting first results</div>
-                </>
               )}
             </div>
-
-            <div className="kpi-card">
-              <span className="kpi-label">Top-3 Medals Awarded</span>
-              <div className="kpi-val">{totalMedals.total}</div>
-              <div className="kpi-sub">
-                <span className="g">{totalMedals.g}G</span> ·{" "}
-                <span className="s">{totalMedals.s}S</span> ·{" "}
-                <span className="b">{totalMedals.b}B</span>
-              </div>
-            </div>
           </div>
-        )}
+        </div>
+      </header>
 
-        {/* Sticky Segmented Navigation */}
+      <div className="wrap" id="main-content">
+        {/* Desktop-only Sticky Segmented Nav (Hidden on <= 720px where mobile-nav is the single nav) */}
         {data && (
           <nav className="seg-nav" ref={navRef} aria-label="Scoreboard sections">
             {(
@@ -605,10 +447,140 @@ export default function Home() {
           </nav>
         )}
 
-        <div className="notice">
-          <strong>Unofficial — for information only.</strong> Official rankings are
-          governed by the signed tabulation sheets of the CAASUC 3 Board of Judges.
-        </div>
+        {/* Compact Progress & Freshness Strip (no redundant medals tile, non-wrapping status pill) */}
+        {data && (
+          <div className="status-strip">
+            <div className="status-strip-left">
+              <strong>
+                {results.length} / {totalComps} events
+              </strong>
+              {festivalStatus && <span className="pill">{festivalStatus}</span>}
+              <span title={asOf(data.updatedAt)}>Updated {ago(data.updatedAt)}</span>
+            </div>
+            <div className="status-strip-bar" aria-label={`${progressPct}% completed`}>
+              <div className="festival-progress-fill" style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
+        )}
+
+        {showScoring && (
+          <div className="scoring-panel rise-card" style={{ marginBottom: 14, marginTop: 0 }}>
+            <div className="scoring-grid">
+              <div>
+                <div className="kpi-label">Standard Events (Manual Item 15)</div>
+                <div className="scoring-chips">
+                  <span><strong className="g">1st</strong> 10 pts</span>
+                  <span><strong className="s">2nd</strong> 8 pts</span>
+                  <span><strong className="b">3rd</strong> 6 pts</span>
+                  <span><strong>4th</strong> 4 pts</span>
+                  <span><strong>5th</strong> 2 pts</span>
+                  <span><strong>6th–12th</strong> 1 pt each</span>
+                </div>
+              </div>
+              <div>
+                <div className="kpi-label">Talent Competition Exception</div>
+                <div className="scoring-chips">
+                  <span><strong className="g">1st</strong> 5 pts</span>
+                  <span><strong className="s">2nd</strong> 4 pts</span>
+                  <span><strong className="b">3rd</strong> 3 pts</span>
+                  <span><strong>4th</strong> 2 pts</span>
+                  <span><strong>5th</strong> 1 pt</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Hero Followed School Card (or Overall Leader fallback) — First Content Above the Fold */}
+        {data && (tab === "overview" || tab === "standings") && (followedInfo || leader) && (
+          <section
+            className={"my-school-card rise-card" + (!followedInfo ? " is-leader-fallback" : "")}
+            aria-label={followedInfo ? `Followed school: ${followedInfo.row.school}` : "Overall leader"}
+          >
+            <div className="my-school-head">
+              <span className="kpi-label" style={{ marginBottom: 0 }}>
+                {followedInfo ? "Following" : "Overall Leader"}
+              </span>
+              <label className="pin-control" htmlFor="follow-school">
+                <span>School:</span>
+                <select
+                  id="follow-school"
+                  name="followSchool"
+                  className="pin-select"
+                  value={pinnedSchool}
+                  onChange={(e) => handlePinSchool(e.target.value)}
+                  aria-label="Follow and highlight a university"
+                >
+                  <option value="">Leader (None)</option>
+                  {standings.map((s) => (
+                    <option key={s.school} value={s.school}>
+                      {s.school}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {(() => {
+              const cardRow = followedInfo ? followedInfo.row : leader!;
+              const rankText =
+                cardRow.points > 0
+                  ? `#${cardRow.position} of ${standings.length}`
+                  : "Awaiting first points";
+              return (
+                <>
+                  <div className="my-school-main">
+                    <div className="my-school-id">
+                      <SchoolBadge
+                        code={cardRow.school}
+                        name={cardRow.name}
+                        logoUrl={cardRow.logoUrl}
+                        size={38}
+                        variant={theme === "dark" ? "3d" : "flat"}
+                      />
+                      <div>
+                        <div className="my-school-code">{cardRow.school}</div>
+                        <div className="my-school-rank-line">
+                          {rankText} · <span className="g">{cardRow.medals[0]}G</span> ·{" "}
+                          <span className="s">{cardRow.medals[1]}S</span> ·{" "}
+                          <span className="b">{cardRow.medals[2]}B</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="my-school-score">
+                      <div className="my-school-pts">
+                        {cardRow.points}
+                        <span>pts</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="my-school-gaps">
+                    <span>
+                      {followedInfo ? (
+                        <>
+                          {followedInfo.behindText && <strong>{followedInfo.behindText}</strong>}
+                          {followedInfo.behindText && followedInfo.aheadText && " · "}
+                          {followedInfo.aheadText && <span>{followedInfo.aheadText}</span>}
+                          {!followedInfo.behindText && !followedInfo.aheadText && cardRow.name}
+                        </>
+                      ) : (
+                        <strong>{leadMargin}</strong>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => selectSchoolInFeed(cardRow.school)}
+                    >
+                      View awards →
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </section>
+        )}
 
         {!data && !error && (
           <div aria-busy="true" aria-label="Loading live medal tally">
@@ -658,9 +630,9 @@ export default function Home() {
 
         {data && (
           <>
-            {/* Stepped Championship Podium */}
+            {/* Compact 3-Tile Stepped Podium */}
             {(tab === "overview" || tab === "standings") && steppedPodium.length > 0 && (
-              <div className={"podium stepped" + (steppedPodium.length === 3 ? " three" : "")}>
+              <div className={"podium stepped compact-podium" + (steppedPodium.length === 3 ? " three" : "")}>
                 {steppedPodium.map(({ s, slot }) => (
                   <div
                     className={`pod p${slot} rise-card`}
@@ -681,14 +653,14 @@ export default function Home() {
                         ? `Tied ${s.position}${s.position === 1 ? "st" : s.position === 2 ? "nd" : "rd"}`
                         : s.position === 1
                           ? "Leading"
-                          : `${s.position}${s.position === 2 ? "nd" : "rd"} Place`}
+                          : `${s.position}${s.position === 2 ? "nd" : "rd"}`}
                     </div>
                     <div className="pod-logo">
                       <SchoolBadge
                         code={s.school}
                         name={s.name}
                         logoUrl={s.logoUrl}
-                        size={slot === 1 ? 52 : 42}
+                        size={slot === 1 ? 38 : 30}
                         variant={theme === "dark" ? "3d" : "flat"}
                       />
                     </div>
@@ -707,24 +679,21 @@ export default function Home() {
               </div>
             )}
 
-            {/* Overview: Just Announced */}
+            {/* Overview: One "Just announced" card (with See all N -> Results) */}
             {tab === "overview" && latest.length > 0 && (
               <>
-                <div className="section-head">
+                <div className="section-head" style={{ marginTop: 12 }}>
                   <h2>Just announced</h2>
-                  <button type="button" className="link-btn" onClick={() => setTab("results")}>
-                    View all {results.length} events →
+                  <button type="button" className="link-btn" onClick={() => setTab("results", true)}>
+                    See all {results.length} →
                   </button>
                 </div>
-                <p className="sub">Most recently published competition winners.</p>
-                {latest.map((c) => (
-                  <CompetitionCard
-                    key={c.competition}
-                    result={c}
-                    showCluster
-                    highlightSchool={selectedSchool ?? (pinnedSchool || null)}
-                  />
-                ))}
+                <CompetitionCard
+                  key={latest[0].competition}
+                  result={latest[0]}
+                  showCluster
+                  highlightSchool={selectedSchool ?? (pinnedSchool || null)}
+                />
               </>
             )}
 
@@ -1073,6 +1042,12 @@ export default function Home() {
             </section>
           </>
         )}
+
+        {/* Two-line Unofficial Notice at Foot (visible on every tab) */}
+        <p className="unofficial-foot">
+          <strong>Unofficial — for information only.</strong> Official rankings are governed by
+          the signed tabulation sheets of the CAASUC 3 Board of Judges.
+        </p>
 
         <footer>
           <div className="footer-brand-band">

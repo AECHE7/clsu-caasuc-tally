@@ -1,23 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { useTally, asOf, ago, ageMs } from "@/lib/useTally";
+import { useTally, asOf, ago, ageMs, type Tally } from "@/lib/useTally";
 import BrandLogo from "@/components/BrandLogo";
 import FestivalLogo from "@/components/FestivalLogo";
 import StandingsTable from "@/components/StandingsTable";
 
 const STALE_AFTER_MS = 150_000;
-const RELOAD_EVERY_MS = 30 * 60 * 1000;
 
 export default function Display() {
   const { data, error } = useTally(60_000);
-  const [qr, setQr] = useState<string | null>(null);
+  const lastGoodRef = useRef<Tally | null>(null);
+  if (data) lastGoodRef.current = data;
+  const shownData = data ?? lastGoodRef.current;
 
-  useEffect(() => {
-    const t = setTimeout(() => window.location.reload(), RELOAD_EVERY_MS);
-    return () => clearTimeout(t);
-  }, []);
+  const [qr, setQr] = useState<string | null>(null);
 
   useEffect(() => {
     QRCode.toDataURL(window.location.origin, {
@@ -29,10 +27,10 @@ export default function Display() {
       .catch(() => setQr(null));
   }, []);
 
-  const age = ageMs(data?.updatedAt);
+  const age = ageMs(shownData?.updatedAt);
   const stale = error !== null || (age !== null && age > STALE_AFTER_MS);
 
-  const latest = [...(data?.results ?? [])]
+  const latest = [...(shownData?.results ?? [])]
     .filter((r) => r.announcedAt)
     .sort((a, b) => (b.announcedAt ?? "").localeCompare(a.announcedAt ?? ""))
     .slice(0, 3);
@@ -48,14 +46,14 @@ export default function Display() {
           </div>
           <div>
             <div className="eyebrow">Regional Culture and the Arts Festival</div>
-            <h1>{data?.eventName ?? "CAASUC 3 RCAF 2026"} — Medal Tally</h1>
+            <h1>{shownData?.eventName ?? "CAASUC 3 RCAF 2026"} — Medal Tally</h1>
             <div className="meta">
               <span className={"badge" + (stale ? " stale" : "")}>
                 <span className="dot" />
                 {stale ? "Reconnecting" : "Live"}
               </span>
               <span>
-                {asOf(data?.updatedAt)} · {ago(data?.updatedAt)}
+                {asOf(shownData?.updatedAt)} · {ago(shownData?.updatedAt)}
               </span>
               <span>Unofficial — official results are the signed tabulation sheets</span>
             </div>
@@ -70,7 +68,7 @@ export default function Display() {
         )}
       </div>
 
-      {data ? <StandingsTable rows={data.standings} compact /> : <p className="sub">Loading…</p>}
+      {shownData && <StandingsTable rows={shownData.standings} compact />}
 
       {latest.length > 0 && (
         <div className="ticker">
