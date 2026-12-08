@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Standing } from "@/lib/standings";
+import { triggerHaptic } from "@/lib/webPlatform";
 import MascotSprite, { MASCOT_MONIKER } from "./MascotSprite";
 import {
   ARCADE_BADGES,
@@ -409,8 +410,10 @@ export default function MascotArcade({
       if (e.combo > 0 && e.combo % 12 === 0) {
         e.feverTimer = 6;
         playArcadeSfx("fever", sfxRef.current);
+        triggerHaptic("clutch");
       } else {
         playArcadeSfx(perfect ? "perfect" : "medal", sfxRef.current);
+        triggerHaptic(perfect ? "success" : "tap");
       }
       e.squash = 1.2;
       e.floats.push({
@@ -499,6 +502,7 @@ export default function MascotArcade({
       if (isPrideBonus) m.clutch = true;
       setHud((h) => ({ ...h, score: m.score, combo: m.combo }));
       playArcadeSfx(isPrideBonus ? "fever" : "match", sfxRef.current);
+      triggerHaptic(isPrideBonus ? "clutch" : "success");
 
       window.setTimeout(() => {
         setMatchCards((prev) =>
@@ -802,6 +806,7 @@ export default function MascotArcade({
                 e.clutch = true;
                 e.obstacles.splice(i, 1);
                 playArcadeSfx("shield", sfxRef.current);
+                triggerHaptic("clutch");
                 e.floats.push({
                   x: e.px + 30,
                   y: e.py - 10,
@@ -830,6 +835,7 @@ export default function MascotArcade({
               if (it.kind === "shield") {
                 e.shieldActive = true;
                 playArcadeSfx("shield", sfxRef.current);
+                triggerHaptic("clutch");
                 e.floats.push({
                   x: it.x,
                   y: it.y,
@@ -932,6 +938,7 @@ export default function MascotArcade({
                 e.combo = 0;
                 e.squash = 0.78;
                 playArcadeSfx("hit", sfxRef.current);
+                triggerHaptic("hit");
                 e.floats.push({
                   x: it.x,
                   y: it.y,
@@ -944,6 +951,7 @@ export default function MascotArcade({
                 e.magnetTimer = 6;
                 e.clutch = true;
                 playArcadeSfx("shield", sfxRef.current);
+                triggerHaptic("clutch");
                 e.floats.push({
                   x: it.x,
                   y: it.y,

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CompetitionResult } from "@/lib/standings";
 import MascotSprite, { MASCOT_MONIKER } from "./MascotSprite";
+import { triggerHaptic } from "@/lib/webPlatform";
 import SchoolBadge from "./SchoolBadge";
 import { IconRefresh, IconX } from "./Icons";
 
@@ -48,7 +49,12 @@ export default function LiveRevealOverlay({
     for (let i = 1; i < orderedPlaces.length; i++) {
       const isChampStep = orderedPlaces[i].rank === 1;
       const delay = i * 1400 + (isChampStep ? 650 : 0);
-      timers.push(setTimeout(() => setStep(i + 1), delay));
+      timers.push(
+        setTimeout(() => {
+          setStep(i + 1);
+          if (!projector) triggerHaptic(isChampStep ? "reveal" : "tap");
+        }, delay),
+      );
     }
     const totalMs = orderedPlaces.length * 1400 + 8500;
     timers.push(setTimeout(() => onDismissReveal(), totalMs));

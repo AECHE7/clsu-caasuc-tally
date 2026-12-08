@@ -60,11 +60,25 @@ export const viewport = {
 
 const THEME_INIT_SCRIPT = `(function(){try{var p=window.location.pathname;if(p==='/display'){document.documentElement.setAttribute('data-theme','dark');return;}var t=window.localStorage.getItem('caasuc-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
 
+const SPECULATION_RULES = JSON.stringify({
+  prerender: [
+    {
+      source: "list",
+      urls: ["/arcade", "/"],
+      eagerness: "moderate",
+    },
+  ],
+});
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script
+          type="speculationrules"
+          dangerouslySetInnerHTML={{ __html: SPECULATION_RULES }}
+        />
       </head>
       <body>
         <PwaRegister />

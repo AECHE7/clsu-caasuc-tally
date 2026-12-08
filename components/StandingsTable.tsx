@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import type { CompetitionResult, Standing } from "@/lib/standings";
+import { startSafeViewTransition } from "@/lib/webPlatform";
 import SchoolBadge from "./SchoolBadge";
 import MascotSprite, { MASCOT_MONIKER } from "./MascotSprite";
 import { IconArrowRight, IconCheck, IconChevronDown } from "./Icons";
@@ -105,21 +106,21 @@ export default function StandingsTable({
             <button
               type="button"
               className={"sort-pill" + (sortBy === "points" ? " active" : "")}
-              onClick={() => setSortBy("points")}
+              onClick={() => startSafeViewTransition(() => setSortBy("points"))}
             >
               Points
             </button>
             <button
               type="button"
               className={"sort-pill" + (sortBy === "gold" ? " active" : "")}
-              onClick={() => setSortBy("gold")}
+              onClick={() => startSafeViewTransition(() => setSortBy("gold"))}
             >
               Gold
             </button>
             <button
               type="button"
               className={"sort-pill" + (sortBy === "podiums" ? " active" : "")}
-              onClick={() => setSortBy("podiums")}
+              onClick={() => startSafeViewTransition(() => setSortBy("podiums"))}
             >
               Podiums
             </button>
@@ -154,7 +155,14 @@ export default function StandingsTable({
             return (
               <Fragment key={r.school}>
                 <tr
-                  style={{ animationDelay: `${Math.min(idx * 28, 340)}ms` }}
+                  style={
+                    {
+                      animationDelay: `${Math.min(idx * 28, 340)}ms`,
+                      ...(!compact
+                        ? { viewTransitionName: `suc-row-${r.school.toLowerCase()}` }
+                        : {}),
+                    } as React.CSSProperties
+                  }
                   className={
                     "rise-row" +
                     (!compact ? " clickable" : "") +

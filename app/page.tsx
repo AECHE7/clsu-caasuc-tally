@@ -5,6 +5,11 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useTally, asOf, ago, ageMs, type Tally } from "@/lib/useTally";
 import { buildClusterLeaders, type CompetitionResult } from "@/lib/standings";
+import {
+  clearPwaBadge,
+  setPwaBadge,
+  startSafeViewTransition,
+} from "@/lib/webPlatform";
 import BrandLogo from "@/components/BrandLogo";
 import FestivalLogo from "@/components/FestivalLogo";
 import LiveRevealOverlay from "@/components/LiveRevealOverlay";
@@ -249,8 +254,21 @@ export default function Home() {
     };
   }, [menuOpen]);
 
+  // Clear PWA home-screen badge whenever the user returns to the app
+  useEffect(() => {
+    const clear = () => {
+      if (document.visibilityState === "visible") clearPwaBadge();
+    };
+    window.addEventListener("focus", clear);
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      window.removeEventListener("focus", clear);
+      document.removeEventListener("visibilitychange", clear);
+    };
+  }, []);
+
   const setTab = (next: ViewTab, scroll = false) => {
-    setTabState(next);
+    startSafeViewTransition(() => setTabState(next));
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (next === "overview") url.searchParams.delete("tab");
@@ -383,6 +401,9 @@ export default function Home() {
       if (!seenCompsRef.current.has(k)) {
         seenCompsRef.current.add(k);
         setRevealResult(r);
+        if (document.visibilityState !== "visible") {
+          setPwaBadge(1);
+        }
         if (alertsOn && typeof Notification !== "undefined" && Notification.permission === "granted") {
           const top3 = r.places
             .slice(0, 3)
@@ -493,6 +514,7 @@ export default function Home() {
 
       {/* 56px Sticky Top Bar: Brand, Live Badge (stays visible while scrolling), Overflow Menu */}
       <header className="sticky-topbar">
+        <div className="scroll-progress-bar" aria-hidden="true" />
         <div className="sticky-topbar-inner">
           <div className="topbar-brand">
             <FestivalLogo height={34} />
