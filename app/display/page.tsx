@@ -28,9 +28,36 @@ function manilaClock(): string {
 
 export default function Display() {
   const { data, error, offline, retry } = useTally(60_000);
+  const [streamData, setStreamData] = useState<Tally | null>(null);
   const lastGoodRef = useRef<Tally | null>(null);
-  if (data) lastGoodRef.current = data;
-  const shownData = data ?? lastGoodRef.current;
+  const latestData =
+    streamData && (!data || streamData.updatedAt >= data.updatedAt) ? streamData : data;
+  if (latestData) lastGoodRef.current = latestData;
+  const shownData = latestData ?? lastGoodRef.current;
+
+  // Real-time SSE live stream for instant projector updates (falls back cleanly to useTally polling)
+  useEffect(() => {
+    if (typeof EventSource === "undefined") return;
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource("/api/stream");
+      es.addEventListener("standings", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as Tally;
+          if (parsed && parsed.ok === true && Array.isArray(parsed.standings)) {
+            setStreamData(parsed);
+          }
+        } catch {
+          // ignore malformed SSE chunk
+        }
+      });
+    } catch {
+      // ignore if EventSource unsupported
+    }
+    return () => {
+      es?.close();
+    };
+  }, []);
 
   const [qr, setQr] = useState<string | null>(null);
   const [clock, setClock] = useState<string>("");

@@ -4756,3 +4756,126 @@ button.primary,
     background: var(--surface-raised);
   }
 }
+
+/* ---------- Live Viewers Pill & Animated Championship Race Replay ---------- */
+.viewers-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--state-live);
+  background: var(--emerald-soft);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-card {
+  margin-top: 20px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--card-shadow);
+}
+
+.race-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.race-event-line {
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.race-top3 {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 3px;
+}
+
+.race-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.race-scrubber-wrap {
+  margin-bottom: 14px;
+}
+
+.race-scrubber {
+  width: 100%;
+  accent-color: var(--brand-orange);
+  cursor: pointer;
+}
+
+.race-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.race-row {
+  display: grid;
+  grid-template-columns: 22px 28px 58px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+}
+
+.race-rank {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-faint);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-rank.top {
+  color: var(--medal-gold);
+}
+
+.race-code {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.race-track {
+  height: 14px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.race-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--brand-sky);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.race-fill.lead {
+  background: linear-gradient(90deg, var(--brand-orange), var(--brand-yellow));
+}
+
+.race-fill.pinned {
+  background: linear-gradient(90deg, var(--brand-green), var(--brand-emerald));
+}
+
+.race-pts {
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}

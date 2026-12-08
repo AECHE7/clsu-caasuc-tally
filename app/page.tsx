@@ -13,6 +13,7 @@ import NewsCard, { COLLEGIAN_FB_URL } from "@/components/NewsCard";
 import PrintableTally from "@/components/PrintableTally";
 import {
   IconArrowRight,
+  IconBell,
   IconCheck,
   IconCopy,
   IconExternal,
@@ -31,11 +32,16 @@ import {
   IconSun,
   IconTrophy,
   IconTv,
+  IconUsers,
   IconX,
 } from "@/components/Icons";
 
 const ProgramAndMap = dynamic(() => import("@/components/ProgramAndMap"), {
   loading: () => <div className="skel skel-table" aria-busy="true" aria-label="Loading program and venue map" />,
+});
+
+const RaceReplay = dynamic(() => import("@/components/RaceReplay"), {
+  loading: () => <div className="skel skel-kpi" aria-busy="true" aria-label="Loading race replay" />,
 });
 
 const FESTIVAL_THEME =
@@ -81,7 +87,99 @@ export default function Home() {
   const [showScoring, setShowScoring] = useState<boolean>(false);
   const [schedulePendingOnly, setSchedulePendingOnly] = useState<boolean>(false);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const [viewers, setViewers] = useState<number | null>(null);
+  const [alertsOn, setAlertsOn] = useState<boolean>(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const seenCompsRef = useRef<Set<string> | null>(null);
+
+  // Live active viewers presence heartbeat (every 45s while tab visible)
+  useEffect(() => {
+    let sid = "";
+    try {
+      sid = window.sessionStorage.getItem("caasuc-sid") ?? "";
+      if (!sid) {
+        sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        window.sessionStorage.setItem("caasuc-sid", sid);
+      }
+    } catch {
+      sid = Math.random().toString(36).slice(2);
+    }
+
+    const ping = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/presence", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sid }),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { ok?: boolean; viewers?: number };
+          if (json.ok && typeof json.viewers === "number") setViewers(json.viewers);
+        }
+      } catch {
+        // non-fatal
+      }
+    };
+
+    void ping();
+    const t = setInterval(ping, 45_000);
+    const onHide = () => {
+      try {
+        navigator.sendBeacon?.(
+          "/api/presence",
+          new Blob([JSON.stringify({ sid, leaving: true })], { type: "application/json" }),
+        );
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, []);
+
+  // Load saved result alert preference & fire native browser notification when a new event arrives
+  useEffect(() => {
+    try {
+      if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted" &&
+        window.localStorage.getItem("caasuc-alerts") === "1"
+      ) {
+        setAlertsOn(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleAlerts = async () => {
+    if (typeof Notification === "undefined") return;
+    if (alertsOn) {
+      setAlertsOn(false);
+      try {
+        window.localStorage.setItem("caasuc-alerts", "0");
+      } catch {}
+      return;
+    }
+    const perm =
+      Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
+    if (perm === "granted") {
+      setAlertsOn(true);
+      try {
+        window.localStorage.setItem("caasuc-alerts", "1");
+      } catch {}
+      new Notification("CAASUC 3 RCAF 2026 — Alerts Enabled", {
+        body: "You'll be notified the moment new competition results are published.",
+        icon: "/icon.png",
+      });
+    }
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -221,6 +319,31 @@ export default function Home() {
     totalComps > 0 ? Math.min(100, Math.round((results.length / totalComps) * 100)) : 0;
   const ceremonyBanner = data?.banner ?? null;
   const holdStandings = data?.holdStandings === true;
+
+  // Notify opted-in spectators whenever a brand-new competition result lands
+  useEffect(() => {
+    if (results.length === 0) return;
+    if (seenCompsRef.current === null) {
+      seenCompsRef.current = new Set(results.map((r) => r.competition.toUpperCase()));
+      return;
+    }
+    for (const r of results) {
+      const k = r.competition.toUpperCase();
+      if (!seenCompsRef.current.has(k)) {
+        seenCompsRef.current.add(k);
+        if (alertsOn && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          const top3 = r.places
+            .slice(0, 3)
+            .map((p) => `#${p.rank} ${p.school}`)
+            .join(" · ");
+          new Notification(`New Result: ${r.competition}`, {
+            body: top3 || "Tap to view placements.",
+            icon: "/icon.png",
+          });
+        }
+      }
+    }
+  }, [results, alertsOn]);
 
   const publishedSet = useMemo(
     () => new Set(results.map((r) => r.competition.toUpperCase())),
@@ -389,6 +512,18 @@ export default function Home() {
                     role="menuitem"
                     className="overflow-item"
                     onClick={() => {
+                      void toggleAlerts();
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <IconBell size={15} />
+                    <span>{alertsOn ? "Alerts: On" : "Enable result alerts"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="overflow-item"
+                    onClick={() => {
                       toggleTheme();
                       setMenuOpen(false);
                     }}
@@ -471,6 +606,12 @@ export default function Home() {
                 </button>
               )}
               {festivalStatus && <span className="pill">{festivalStatus}</span>}
+              {viewers !== null && (
+                <span className="viewers-pill" title="Active viewers on the live tally right now">
+                  <IconUsers size={12} />
+                  <span>{viewers} watching</span>
+                </span>
+              )}
               <span title={asOf(data.updatedAt)}>Updated {ago(data.updatedAt)}</span>
             </div>
             <div className="status-strip-bar" aria-label={`${progressPct}% completed`}>
@@ -765,6 +906,15 @@ export default function Home() {
                   pinnedSchool={pinnedSchool || null}
                   onSelectSchool={selectSchoolInFeed}
                 />
+
+                {tab === "standings" && results.length >= 2 && (
+                  <RaceReplay
+                    results={results}
+                    competitions={competitions}
+                    standings={standings}
+                    pinnedSchool={pinnedSchool || null}
+                  />
+                )}
               </>
             )}
 
