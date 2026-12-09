@@ -276,6 +276,27 @@ export default function Display() {
             <div className="d-prog-track">
               <div className="d-prog-fill" style={{ width: `${progressPct}%` }} />
             </div>
+            {(() => {
+              const s = shownData?.standings ?? [];
+              const top1 = s[0];
+              const top2 = s[1];
+              if (!top1 || top1.points <= 0 || !top2) return null;
+              return (
+                <div className="d-lead-pill">
+                  {top1.points === top2.points ? (
+                    <>
+                      Tied #1 · <strong>{top1.school}</strong> &amp; <strong>{top2.school}</strong> (
+                      {top1.points} pts)
+                    </>
+                  ) : (
+                    <>
+                      <strong>{top1.school}</strong> leads {top2.school} by{" "}
+                      <strong>{top1.points - top2.points} pts</strong>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Rotating Just Announced Spotlight */}

@@ -28,6 +28,8 @@ export default function StandingsTable({
   pinnedSchool = null,
   onSelectSchool,
   compact = false,
+  maxRows,
+  onShowAll,
 }: {
   rows: Standing[];
   results?: CompetitionResult[];
@@ -35,6 +37,8 @@ export default function StandingsTable({
   pinnedSchool?: string | null;
   onSelectSchool?: (code: string) => void;
   compact?: boolean;
+  maxRows?: number;
+  onShowAll?: () => void;
 }) {
   const [sortBy, setSortBy] = useState<SortKey>("points");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -91,6 +95,11 @@ export default function StandingsTable({
     setExpanded((prev) => (prev === code ? null : code));
   };
 
+  const visibleRows =
+    maxRows && sortedRows.length > maxRows
+      ? sortedRows.slice(0, maxRows)
+      : sortedRows;
+
   return (
     <div className="table-card">
       {!compact && (
@@ -145,7 +154,7 @@ export default function StandingsTable({
           </tr>
         </thead>
         <tbody>
-          {sortedRows.map((r, idx) => {
+          {visibleRows.map((r, idx) => {
             const isExpanded = !compact && expanded === r.school;
             const isSelected = selectedSchool === r.school;
             const isPinned = !compact && pinnedSchool === r.school;
@@ -312,6 +321,12 @@ export default function StandingsTable({
           })}
         </tbody>
       </table>
+      {maxRows && sortedRows.length > maxRows && onShowAll && (
+        <button type="button" className="table-show-all-btn" onClick={onShowAll}>
+          <span>View all {rows.length} universities &amp; Race Replay</span>
+          <IconArrowRight size={14} />
+        </button>
+      )}
     </div>
   );
 }

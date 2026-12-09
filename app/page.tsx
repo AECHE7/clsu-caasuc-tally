@@ -683,40 +683,38 @@ export default function Home() {
           </nav>
         )}
 
-        {/* Compact Progress & Freshness Strip (no redundant medals tile, non-wrapping status pill) */}
+        {/* Clean Two-Row Mobile-First Progress & Freshness Strip */}
         {data && (
           <div className="status-strip">
-            <div className="status-strip-left">
-              <strong>
-                {results.length} / {totalComps} events
-              </strong>
-              {remainingComps > 0 && (
-                <button
-                  type="button"
-                  className="pill pill-btn"
-                  onClick={() => {
-                    setSchedulePendingOnly(true);
-                    setTab("schedule", true);
-                  }}
-                >
-                  {remainingComps} left
-                </button>
-              )}
-              {festivalStatus && <span className="pill">{festivalStatus}</span>}
-              {viewers !== null && (
+            <div className="status-strip-row-primary">
+              <div className="status-strip-left">
+                <strong>
+                  {results.length} / {totalComps} events
+                </strong>
+                {remainingComps > 0 && (
+                  <button
+                    type="button"
+                    className="pill pill-btn"
+                    onClick={() => {
+                      setSchedulePendingOnly(true);
+                      setTab("schedule", true);
+                    }}
+                  >
+                    {remainingComps} left
+                  </button>
+                )}
+                {festivalStatus && <span className="pill">{festivalStatus}</span>}
+              </div>
+            </div>
+            <div className="status-strip-row-meta">
+              {viewers !== null ? (
                 <span className="viewers-pill" title="Active viewers on the live tally right now">
                   <IconUsers size={12} />
                   <span>{viewers} watching</span>
                 </span>
+              ) : (
+                <span />
               )}
-              <Link
-                href="/arcade"
-                className="arcade-cta-pill"
-                title="Play Mascot Mini-Games while waiting for official results"
-              >
-                <IconPlay size={11} />
-                <span>Play Arcade</span>
-              </Link>
               <span title={asOf(data.updatedAt)}>Updated {ago(data.updatedAt)}</span>
             </div>
             <div className="status-strip-bar" aria-label={`${progressPct}% completed`}>
@@ -772,107 +770,6 @@ export default function Home() {
           </div>
         )}
 
-        {/* Hero Followed School Card (or Overall Leader fallback) — First Content Above the Fold */}
-        {data && !holdStandings && (tab === "overview" || tab === "standings") && (followedInfo || leader) && (
-          <section
-            className={"my-school-card rise-card" + (!followedInfo ? " is-leader-fallback" : "")}
-            aria-label={followedInfo ? `Followed school: ${followedInfo.row.school}` : "Overall leader"}
-          >
-            <div className="my-school-head">
-              <span className="kpi-label" style={{ marginBottom: 0 }}>
-                {followedInfo ? "Following" : "Overall Leader"}
-              </span>
-              <label className="pin-control" htmlFor="follow-school">
-                <span>School:</span>
-                <select
-                  id="follow-school"
-                  name="followSchool"
-                  className="pin-select"
-                  value={pinnedSchool}
-                  onChange={(e) => handlePinSchool(e.target.value)}
-                  aria-label="Follow and highlight a university"
-                >
-                  <option value="">Leader (None)</option>
-                  {standings.map((s) => (
-                    <option key={s.school} value={s.school}>
-                      {s.school}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            {(() => {
-              const cardRow = followedInfo ? followedInfo.row : leader!;
-              const rankText =
-                cardRow.points > 0
-                  ? `#${cardRow.position} of ${standings.length}`
-                  : "Awaiting first points";
-              return (
-                <>
-                  <div className="my-school-main">
-                    <div className="my-school-id">
-                      <SchoolBadge
-                        code={cardRow.school}
-                        name={cardRow.name}
-                        logoUrl={cardRow.logoUrl}
-                        size={38}
-                        variant={theme === "dark" ? "3d" : "flat"}
-                      />
-                      <div>
-                        <div className="my-school-code">
-                          {cardRow.school}
-                          {MASCOT_MONIKER[cardRow.school] && (
-                            <span className="my-school-moniker">
-                              {" "}· {MASCOT_MONIKER[cardRow.school]}
-                            </span>
-                          )}
-                        </div>
-                        <div className="my-school-rank-line">
-                          {rankText} · <span className="g">{cardRow.medals[0]}G</span> ·{" "}
-                          <span className="s">{cardRow.medals[1]}S</span> ·{" "}
-                          <span className="b">{cardRow.medals[2]}B</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="my-school-right-cluster">
-                      <MascotSprite code={cardRow.school} size={48} mode="idle" />
-                      <div className="my-school-score">
-                        <div className="my-school-pts">
-                          {cardRow.points}
-                          <span>pts</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="my-school-gaps">
-                    <span>
-                      {followedInfo ? (
-                        <>
-                          {followedInfo.behindText && <strong>{followedInfo.behindText}</strong>}
-                          {followedInfo.behindText && followedInfo.aheadText && " · "}
-                          {followedInfo.aheadText && <span>{followedInfo.aheadText}</span>}
-                          {!followedInfo.behindText && !followedInfo.aheadText && cardRow.name}
-                        </>
-                      ) : (
-                        <strong>{leadMargin}</strong>
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      className="link-btn"
-                      onClick={() => selectSchoolInFeed(cardRow.school)}
-                    >
-                      View awards →
-                    </button>
-                  </div>
-                </>
-              );
-            })()}
-          </section>
-        )}
-
         {!data && !error && (
           <div aria-busy="true" aria-label="Loading live medal tally">
             <div className="skel-kpi-grid">
@@ -921,77 +818,427 @@ export default function Home() {
 
         {data && (
           <>
-            {/* Compact 3-Tile Stepped Podium */}
-            {!holdStandings && (tab === "overview" || tab === "standings") && steppedPodium.length > 0 && (
-              <div className={"podium stepped compact-podium" + (steppedPodium.length === 3 ? " three" : "")}>
-                {steppedPodium.map(({ s, slot }) => (
-                  <div
-                    className={`pod p${slot} rise-card`}
-                    style={{ animationDelay: `${slot * 70}ms` }}
-                    key={s.school}
-                    onClick={() => selectSchoolInFeed(s.school)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        selectSchoolInFeed(s.school);
-                      }
-                    }}
-                  >
-                    <div className="rank">
-                      {podium.filter((x) => x.position === s.position).length > 1
-                        ? `Tied ${s.position}${s.position === 1 ? "st" : s.position === 2 ? "nd" : "rd"}`
-                        : s.position === 1
-                          ? "Leading"
-                          : `${s.position}${s.position === 2 ? "nd" : "rd"}`}
-                    </div>
-                    <div className="pod-logo">
-                      <SchoolBadge
-                        code={s.school}
-                        name={s.name}
-                        logoUrl={s.logoUrl}
-                        size={slot === 1 ? 38 : 30}
-                        variant={theme === "dark" ? "3d" : "flat"}
+            {/* OVERVIEW TAB — Mobile-First Executive Pulse, Desktop 2-Column Editorial Bento */}
+            {tab === "overview" && (
+              <>
+                {!holdStandings && (followedInfo || leader || latest.length > 0) && (
+                  <div className="bento-top">
+                    {(followedInfo || leader) && (
+                      <section
+                        className={"my-school-card rise-card" + (!followedInfo ? " is-leader-fallback" : "")}
+                        aria-label={followedInfo ? `Followed school: ${followedInfo.row.school}` : "Overall leader"}
+                      >
+                        <div className="my-school-head">
+                          <span className="kpi-label" style={{ marginBottom: 0 }}>
+                            {followedInfo ? "Following" : "Overall Leader"}
+                          </span>
+                          <label className="pin-control" htmlFor="follow-school">
+                            <span>School:</span>
+                            <select
+                              id="follow-school"
+                              name="followSchool"
+                              className="pin-select"
+                              value={pinnedSchool}
+                              onChange={(e) => handlePinSchool(e.target.value)}
+                              aria-label="Follow and highlight a university"
+                            >
+                              <option value="">Leader (None)</option>
+                              {standings.map((s) => (
+                                <option key={s.school} value={s.school}>
+                                  {s.school}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+
+                        {(() => {
+                          const cardRow = followedInfo ? followedInfo.row : leader!;
+                          const rankText =
+                            cardRow.points > 0
+                              ? `#${cardRow.position} of ${standings.length}`
+                              : "Awaiting first points";
+                          return (
+                            <>
+                              <div className="my-school-main">
+                                <div className="my-school-id">
+                                  <SchoolBadge
+                                    code={cardRow.school}
+                                    name={cardRow.name}
+                                    logoUrl={cardRow.logoUrl}
+                                    size={38}
+                                    variant={theme === "dark" ? "3d" : "flat"}
+                                  />
+                                  <div>
+                                    <div className="my-school-code">
+                                      {cardRow.school}
+                                      {MASCOT_MONIKER[cardRow.school] && (
+                                        <span className="my-school-moniker">
+                                          {" "}· {MASCOT_MONIKER[cardRow.school]}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="my-school-rank-line">
+                                      {rankText} · <span className="g">{cardRow.medals[0]}G</span> ·{" "}
+                                      <span className="s">{cardRow.medals[1]}S</span> ·{" "}
+                                      <span className="b">{cardRow.medals[2]}B</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="my-school-right-cluster">
+                                  <MascotSprite code={cardRow.school} size={48} mode="idle" />
+                                  <div className="my-school-score">
+                                    <div className="my-school-pts">
+                                      {cardRow.points}
+                                      <span>pts</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="my-school-gaps">
+                                <span>
+                                  {followedInfo ? (
+                                    <>
+                                      {followedInfo.behindText && <strong>{followedInfo.behindText}</strong>}
+                                      {followedInfo.behindText && followedInfo.aheadText && " · "}
+                                      {followedInfo.aheadText && <span>{followedInfo.aheadText}</span>}
+                                      {!followedInfo.behindText && !followedInfo.aheadText && cardRow.name}
+                                    </>
+                                  ) : (
+                                    <strong>{leadMargin}</strong>
+                                  )}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="link-btn"
+                                  onClick={() => selectSchoolInFeed(cardRow.school)}
+                                >
+                                  View awards →
+                                </button>
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </section>
+                    )}
+
+                    {latest.length > 0 && (
+                      <div className="bento-latest-col">
+                        <div className="section-head" style={{ marginTop: 0 }}>
+                          <h2>Just announced</h2>
+                          <button type="button" className="link-btn" onClick={() => setTab("results", true)}>
+                            See all {results.length} →
+                          </button>
+                        </div>
+                        <CompetitionCard
+                          key={latest[0].competition}
+                          result={latest[0]}
+                          showCluster
+                          highlightSchool={selectedSchool ?? (pinnedSchool || null)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="bento-main">
+                  <div className="bento-primary">
+                    {!holdStandings && (
+                      <>
+                        <div className="section-head" style={{ marginTop: 4 }}>
+                          <h2>Top 5 Standings</h2>
+                          <div className="header-actions">
+                            <button type="button" className="icon-btn" onClick={handleCopySummary}>
+                              {copiedSummary ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                              <span>
+                                {copiedSummary
+                                  ? "Summary copied"
+                                  : pinnedSchool
+                                    ? `Copy ${pinnedSchool} update`
+                                    : "Copy summary"}
+                              </span>
+                            </button>
+                            <button type="button" className="icon-btn" onClick={() => window.print()}>
+                              <IconPrinter size={14} />
+                              <span>Print / PDF</span>
+                            </button>
+                          </div>
+                        </div>
+                        <p className="sub">
+                          Leading Region III SUCs. Tap any university row to inspect its awards.
+                        </p>
+                        <StandingsTable
+                          rows={standings}
+                          results={results}
+                          selectedSchool={selectedSchool}
+                          pinnedSchool={pinnedSchool || null}
+                          onSelectSchool={selectSchoolInFeed}
+                          maxRows={5}
+                          onShowAll={() => setTab("standings", true)}
+                        />
+                      </>
+                    )}
+
+                    {results.length === 0 && (
+                      <div className="standby" style={{ marginTop: 14 }}>
+                        <h3>Awaiting First Published Results</h3>
+                        <p>
+                          Competitions are underway across NEUST Cabanatuan City. As soon as the
+                          tabulation committee publishes an event, its winners, titles, and
+                          points will appear here automatically.
+                        </p>
+                        <div className="standby-actions">
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() => setTab("schedule", true)}
+                          >
+                            View 30-event schedule →
+                          </button>
+                          <button type="button" className="icon-btn" onClick={handleShare}>
+                            {copied ? "Link copied ✓" : "Share live board"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <section aria-label="Festival news and press coverage">
+                      <div className="section-head">
+                        <h2>Festival News &amp; Press</h2>
+                        {news.length > 2 && (
+                          <button type="button" className="link-btn" onClick={() => setTab("news", true)}>
+                            View all {news.length} updates →
+                          </button>
+                        )}
+                      </div>
+                      <p className="sub">
+                        Official delegation coverage curated from <strong>The CLSU Collegian</strong>.
+                      </p>
+                      <div className="press-banner rise-card">
+                        <div className="press-banner-info">
+                          <span className="pill">Official Delegation Press</span>
+                          <h3>The CLSU Collegian</h3>
+                          <p>
+                            Follow live photos, feature articles, and on-ground reports from the CLSU
+                            delegation at NEUST Cabanatuan City.
+                          </p>
+                        </div>
+                        <a
+                          href={COLLEGIAN_FB_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="primary-link"
+                        >
+                          <span>Follow on Facebook</span>
+                          <IconExternal size={14} />
+                        </a>
+                      </div>
+                      {news.length > 0 && (
+                        <div className="news-list">
+                          {news.slice(0, 2).map((item, idx) => (
+                            <NewsCard key={`${item.rowNumber ?? idx}-${item.title}`} item={item} />
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+
+                  <aside className="bento-rail" aria-label="Podium, Fan Arcade, and Category Leaders">
+                    {!holdStandings && steppedPodium.length > 0 && (
+                      <div>
+                        <div className="section-head" style={{ marginTop: 4 }}>
+                          <h2>Top 3 Podium</h2>
+                        </div>
+                        <div className={"podium stepped compact-podium" + (steppedPodium.length === 3 ? " three" : "")}>
+                          {steppedPodium.map(({ s, slot }) => (
+                            <div
+                              className={`pod p${slot} rise-card`}
+                              style={{ animationDelay: `${slot * 70}ms` }}
+                              key={s.school}
+                              onClick={() => selectSchoolInFeed(s.school)}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  selectSchoolInFeed(s.school);
+                                }
+                              }}
+                            >
+                              <div className="rank">
+                                {podium.filter((x) => x.position === s.position).length > 1
+                                  ? `Tied ${s.position}${s.position === 1 ? "st" : s.position === 2 ? "nd" : "rd"}`
+                                  : s.position === 1
+                                    ? "Leading"
+                                    : `${s.position}${s.position === 2 ? "nd" : "rd"}`}
+                              </div>
+                              <div className="pod-logo">
+                                <SchoolBadge
+                                  code={s.school}
+                                  name={s.name}
+                                  logoUrl={s.logoUrl}
+                                  size={slot === 1 ? 38 : 30}
+                                  variant={theme === "dark" ? "3d" : "flat"}
+                                />
+                              </div>
+                              <div className="school">{s.school}</div>
+                              <div className="score">
+                                {s.points}
+                                <span>pts</span>
+                              </div>
+                              <div className="mini">
+                                <span className="g">{s.medals[0]}G</span> ·{" "}
+                                <span className="s">{s.medals[1]}S</span> ·{" "}
+                                <span className="b">{s.medals[2]}B</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <Link href="/arcade" className="arcade-promo-card rise-card">
+                      <MascotSprite
+                        code={pinnedSchool || leader?.school || "CLSU"}
+                        size={46}
+                        mode="idle"
+                        showFx={false}
                       />
+                      <div className="arcade-promo-copy">
+                        <span className="arcade-promo-badge">Fan Arcade · 4 Mini-Games</span>
+                        <strong>Waiting for the next result?</strong>
+                        <span>
+                          Play Medal Dash, Trophy Catch, Mascot Match &amp; Stage Beat as your SUC mascot.
+                        </span>
+                      </div>
+                      <span className="arcade-promo-cta">
+                        <span>Play Now</span>
+                        <IconArrowRight size={13} />
+                      </span>
+                    </Link>
+
+                    <div>
+                      <div className="section-head" style={{ marginTop: 4 }}>
+                        <h2>Category Leaders</h2>
+                        <button type="button" className="link-btn" onClick={() => setTab("categories", true)}>
+                          Full view →
+                        </button>
+                      </div>
+                      {clusterLeaders.length === 0 ? (
+                        <div className="standby">
+                          <h3>No category leaders yet</h3>
+                          <p>Cluster standings populate as soon as the first events are published.</p>
+                        </div>
+                      ) : (
+                        <div className="cluster-grid compact-clusters">
+                          {clusterLeaders.map((cl) => (
+                            <button
+                              type="button"
+                              key={cl.cluster}
+                              className="cluster-card rise-card"
+                              data-cluster={cl.cluster}
+                              onClick={() => openClusterInResults(cl.cluster)}
+                            >
+                              <div className="cluster-top">
+                                <span className="cluster-name">{cl.cluster}</span>
+                                <span className="cluster-count">
+                                  {cl.eventsPublished} {cl.eventsPublished === 1 ? "event" : "events"}
+                                </span>
+                              </div>
+                              {cl.leader && (
+                                <div className="cluster-leader">
+                                  <SchoolBadge
+                                    code={cl.leader.school}
+                                    name={cl.leader.name}
+                                    logoUrl={cl.leader.logoUrl}
+                                    size={28}
+                                  />
+                                  <div className="cluster-leader-info">
+                                    <strong>{cl.leader.school}</strong>
+                                    <span>{cl.leader.points} pts</span>
+                                  </div>
+                                  <span className="cluster-arrow">→</span>
+                                </div>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <div className="school">{s.school}</div>
-                    <div className="score">
-                      {s.points}
-                      <span>pts</span>
-                    </div>
-                    <div className="mini">
-                      <span className="g">{s.medals[0]}G</span> ·{" "}
-                      <span className="s">{s.medals[1]}S</span> ·{" "}
-                      <span className="b">{s.medals[2]}B</span>
+                  </aside>
+                </div>
+
+                {/* Festival Info & Action CTAs (Overview only so sub-tabs end cleanly) */}
+                <section className="cta-grid" aria-label="Festival actions and portals">
+                  <div className="cta-card">
+                    <div className="kpi-label">Delegations &amp; Spectators</div>
+                    <h3>Share &amp; Follow Live</h3>
+                    <p>
+                      Awarding Ceremony is on <strong>9 December, 8:00 PM at NEUST Closed Gym</strong>.
+                      Share this board with your delegation or open the hall projector view.
+                    </p>
+                    <div className="cta-actions">
+                      <button type="button" className="primary" onClick={handleShare}>
+                        {copied ? <IconCheck size={14} /> : <IconShare size={14} />}
+                        <span>{copied ? "Link copied" : "Share live tally"}</span>
+                      </button>
+                      <a className="icon-btn" href="/display">
+                        <IconTv size={14} />
+                        <span>Projector display</span>
+                      </a>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => setTab("schedule", true)}
+                      >
+                        <span>Program &amp; Venue Map</span>
+                      </button>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
 
-            {/* Overview: One "Just announced" card (with See all N -> Results) */}
-            {tab === "overview" && latest.length > 0 && (
-              <>
-                <div className="section-head" style={{ marginTop: 12 }}>
-                  <h2>Just announced</h2>
-                  <button type="button" className="link-btn" onClick={() => setTab("results", true)}>
-                    See all {results.length} →
-                  </button>
-                </div>
-                <CompetitionCard
-                  key={latest[0].competition}
-                  result={latest[0]}
-                  showCluster
-                  highlightSchool={selectedSchool ?? (pinnedSchool || null)}
-                />
+                  <div className="cta-card">
+                    <div className="kpi-label">Campus &amp; Press Coverage</div>
+                    <h3>Venue Map &amp; Live Stories</h3>
+                    <p>
+                      Find your university&apos;s billeting building and competition venues (A–I) at
+                      NEUST Sumacab Campus, or follow on-ground stories from The CLSU Collegian.
+                    </p>
+                    <div className="cta-actions">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => setTab("schedule", true)}
+                      >
+                        <span>NEUST Venue Map</span>
+                        <IconArrowRight size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => setTab("news", true)}
+                      >
+                        <span>Festival News</span>
+                      </button>
+                      <a
+                        className="icon-btn"
+                        href={COLLEGIAN_FB_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>CLSU Collegian</span>
+                        <IconExternal size={13} />
+                      </a>
+                    </div>
+                  </div>
+                </section>
               </>
             )}
 
-            {/* Medal Table */}
-            {!holdStandings && (tab === "overview" || tab === "standings") && (
+            {/* TABLE TAB — Pure Full 12-SUC Medal Table + Championship Race Replay */}
+            {!holdStandings && tab === "standings" && (
               <>
-                <div className="section-head">
+                <div className="section-head" style={{ marginTop: 4 }}>
                   <h2>Overall standings</h2>
                   <div className="header-actions">
                     <button type="button" className="icon-btn" onClick={handleCopySummary}>
@@ -1022,7 +1269,7 @@ export default function Home() {
                   onSelectSchool={selectSchoolInFeed}
                 />
 
-                {tab === "standings" && results.length >= 2 && (
+                {results.length >= 2 && (
                   <RaceReplay
                     results={results}
                     competitions={competitions}
@@ -1033,7 +1280,7 @@ export default function Home() {
               </>
             )}
 
-            {/* Complete 5-Day Program & NEUST Venue Map Tab */}
+            {/* SCHEDULE & NEUST MAP TAB */}
             {tab === "schedule" && (
               <ProgramAndMap
                 competitions={competitions}
@@ -1044,10 +1291,10 @@ export default function Home() {
               />
             )}
 
-            {/* Category Leaders */}
-            {(tab === "overview" || tab === "categories") && (
+            {/* CATEGORIES TAB */}
+            {tab === "categories" && (
               <>
-                <div className="section-head">
+                <div className="section-head" style={{ marginTop: 4 }}>
                   <h2>Category Leaders</h2>
                 </div>
                 <p className="sub">
@@ -1099,10 +1346,10 @@ export default function Home() {
               </>
             )}
 
-            {/* Results Feed (full searchable list on Results tab; standby card on Overview if 0 events) */}
-            {(tab === "results" || (tab === "overview" && results.length === 0)) && (
+            {/* RESULTS TAB */}
+            {tab === "results" && (
               <>
-                <div className="section-head">
+                <div className="section-head" style={{ marginTop: 4 }}>
                   <h2>Results by competition</h2>
                 </div>
                 <p className="sub">
@@ -1219,16 +1466,11 @@ export default function Home() {
               </>
             )}
 
-            {/* News & CLSU Collegian Press Coverage */}
-            {(tab === "overview" || tab === "news") && (
+            {/* NEWS TAB */}
+            {tab === "news" && (
               <section aria-label="Festival news and press coverage">
-                <div className="section-head">
+                <div className="section-head" style={{ marginTop: 4 }}>
                   <h2>Festival News &amp; Press</h2>
-                  {tab === "overview" && news.length > 2 && (
-                    <button type="button" className="link-btn" onClick={() => setTab("news")}>
-                      View all {news.length} updates →
-                    </button>
-                  )}
                 </div>
                 <p className="sub">
                   Official delegation coverage and competition stories curated from{" "}
@@ -1257,90 +1499,24 @@ export default function Home() {
 
                 {news.length > 0 ? (
                   <div className="news-list">
-                    {(tab === "overview" ? news.slice(0, 3) : news).map((item, idx) => (
+                    {news.map((item, idx) => (
                       <NewsCard key={`${item.rowNumber ?? idx}-${item.title}`} item={item} />
                     ))}
                   </div>
                 ) : (
-                  tab === "news" && (
-                    <div className="standby" style={{ marginTop: 10 }}>
-                      <h3>Monitoring The CLSU Collegian</h3>
-                      <p>
-                        No featured articles posted on the board yet. Visit{" "}
-                        <a href={COLLEGIAN_FB_URL} target="_blank" rel="noopener noreferrer">
-                          @CLSUCollegianOfficial on Facebook
-                        </a>{" "}
-                        for live press dispatches, photos, and delegation stories.
-                      </p>
-                    </div>
-                  )
+                  <div className="standby" style={{ marginTop: 10 }}>
+                    <h3>Monitoring The CLSU Collegian</h3>
+                    <p>
+                      No featured articles posted on the board yet. Visit{" "}
+                      <a href={COLLEGIAN_FB_URL} target="_blank" rel="noopener noreferrer">
+                        @CLSUCollegianOfficial on Facebook
+                      </a>{" "}
+                      for live press dispatches, photos, and delegation stories.
+                    </p>
+                  </div>
                 )}
               </section>
             )}
-
-            {/* Festival Info & Action CTAs */}
-            <section className="cta-grid" aria-label="Festival actions and portals">
-              <div className="cta-card">
-                <div className="kpi-label">Delegations &amp; Spectators</div>
-                <h3>Share &amp; Follow Live</h3>
-                <p>
-                  Awarding Ceremony is on <strong>9 December, 8:00 PM at NEUST Closed Gym</strong>.
-                  Share this board with your delegation or open the hall projector view.
-                </p>
-                <div className="cta-actions">
-                  <button type="button" className="primary" onClick={handleShare}>
-                    {copied ? <IconCheck size={14} /> : <IconShare size={14} />}
-                    <span>{copied ? "Link copied" : "Share live tally"}</span>
-                  </button>
-                  <a className="icon-btn" href="/display">
-                    <IconTv size={14} />
-                    <span>Projector display</span>
-                  </a>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => setTab("schedule", true)}
-                  >
-                    <span>Program &amp; Venue Map</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="cta-card">
-                <div className="kpi-label">Campus &amp; Press Coverage</div>
-                <h3>Venue Map &amp; Live Stories</h3>
-                <p>
-                  Find your university&apos;s billeting building and competition venues (A–I) at
-                  NEUST Sumacab Campus, or follow on-ground stories from The CLSU Collegian.
-                </p>
-                <div className="cta-actions">
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => setTab("schedule", true)}
-                  >
-                    <span>NEUST Venue Map</span>
-                    <IconArrowRight size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => setTab("news", true)}
-                  >
-                    <span>Festival News</span>
-                  </button>
-                  <a
-                    className="icon-btn"
-                    href={COLLEGIAN_FB_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span>CLSU Collegian</span>
-                    <IconExternal size={13} />
-                  </a>
-                </div>
-              </div>
-            </section>
           </>
         )}
 
