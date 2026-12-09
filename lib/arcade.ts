@@ -118,8 +118,6 @@ export const GAME_LABELS: Record<ArcadeGameId, string> = {
   beat: "STAGE BEAT",
 };
 
-export const SUC_CODES = Object.keys(MASCOT_MONIKER);
-
 export const SUC_COLORS: Record<string, string> = {
   CLSU: "#22c55e",
   NEUST: "#f59e0b",
@@ -134,6 +132,8 @@ export const SUC_COLORS: Record<string, string> = {
   NAAP: "#22d3ee",
   PMMA: "#60a5fa",
 };
+
+export const SUC_CODES = Object.keys(SUC_COLORS);
 
 export type ArcadeProfile = {
   playerName: string;

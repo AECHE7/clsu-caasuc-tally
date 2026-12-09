@@ -1,4 +1,4 @@
-import { SUC_CODES, type ArcadeGameId } from "@/lib/arcade";
+import type { ArcadeGameId } from "@/lib/arcade";
 import { normalizeRoomCode } from "@/lib/duel";
 import {
   arrangeMatch,
@@ -20,6 +20,20 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const VALID_GAMES = new Set<ArcadeGameId>(["dash", "catch", "match", "beat"]);
+const VALID_SCHOOLS = new Set([
+  "CLSU",
+  "NEUST",
+  "PSAU",
+  "BASC",
+  "TSU",
+  "BPSU",
+  "PRMSU",
+  "PSU",
+  "ASCOT",
+  "TAU",
+  "NAAP",
+  "PMMA",
+]);
 
 function sanitizeGame(raw: unknown): ArcadeGameId {
   const s = String(raw ?? "dash").toLowerCase() as ArcadeGameId;
@@ -28,7 +42,7 @@ function sanitizeGame(raw: unknown): ArcadeGameId {
 
 function sanitizeSchool(raw: unknown): string {
   const s = String(raw ?? "CLSU").toUpperCase().trim();
-  return SUC_CODES.includes(s) ? s : "CLSU";
+  return VALID_SCHOOLS.has(s) ? s : "CLSU";
 }
 
 function sanitizeName(raw: unknown): string {
