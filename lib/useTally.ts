@@ -41,16 +41,17 @@ const CACHE_KEY = "caasuc-tally-cache-v1";
  * the idle cut-off, and +/-20% jitter that stops hundreds of phones from
  * aligning on the same TTL boundary.
  */
-export function useTally(baseIntervalMs = 30_000) {
+export function useTally(baseIntervalMs = 30_000, initialData: Tally | null = null) {
   const [state, setState] = useState<State>({
-    data: null,
+    data: initialData,
     error: null,
     paused: false,
     offline: false,
-    fetchedAt: null,
+    fetchedAt: initialData ? Date.now() : null,
   });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastActive = useRef<number>(Date.now());
+  const etagRef = useRef<string | null>(null);
 
   // The sheet can raise the interval for everyone mid-event (POLL_MS in the
   // Apps Script properties) without a redeploy — the lever to pull if CDN
@@ -73,8 +74,16 @@ export function useTally(baseIntervalMs = 30_000) {
       // `Cache-Control: public, max-age=90`, so a poll inside that window is
       // served from the device and costs no CDN request at all. Disabling the
       // browser cache here would quietly throw that saving away.
-      const res = await fetch("/api/standings");
+      const headers: Record<string, string> = {};
+      if (etagRef.current) headers["If-None-Match"] = etagRef.current;
+      const res = await fetch("/api/standings", { headers });
+      if (res.status === 304) {
+        setState((s) => ({ ...s, error: null, offline: false, fetchedAt: Date.now() }));
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const nextEtag = res.headers.get("etag");
+      if (nextEtag) etagRef.current = nextEtag;
       const json = (await res.json()) as Tally | { ok: false; error: string };
       if (!("ok" in json) || json.ok !== true) {
         throw new Error("error" in json ? json.error : "Bad payload");

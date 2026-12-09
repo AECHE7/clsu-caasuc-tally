@@ -1,5 +1,6 @@
 "use client";
 
+import "./guide.css";
 import { useEffect, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import {

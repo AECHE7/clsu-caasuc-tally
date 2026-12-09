@@ -1,3 +1,4 @@
+import "./encode.css";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { checkAuthCookies } from "@/lib/auth.server";

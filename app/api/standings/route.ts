@@ -1,5 +1,4 @@
-import { readSheet } from "@/lib/sheets.server";
-import { buildStandings, buildResults } from "@/lib/standings";
+import { getStandingsPayload } from "@/lib/standingsPayload.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic"; // caching is owned by the headers below
@@ -10,77 +9,38 @@ export const dynamic = "force-dynamic"; // caching is owned by the headers below
 // for a day if Apps Script or the spreadsheet goes down.
 const CACHE = "s-maxage=30, stale-while-revalidate=60, stale-if-error=86400";
 
-// Survives between invocations of the same warm function instance. It does not
-// coalesce across instances, but it turns a post-deploy cold-cache stampede
-// from "blank board" into "slightly stale board".
-let lastGood: { body: string; at: number } | null = null;
-let inFlight: Promise<string> | null = null;
-
-async function build(): Promise<string> {
-  const {
-    schools,
-    competitions,
-    rows,
-    news,
-    warnings,
-    counts,
-    sourceUpdatedAt,
-    pollMs,
-    banner,
-    incomingEvent,
-    holdStandings,
-  } = await readSheet();
-  return JSON.stringify({
-    ok: true,
-    // When the sheet was read, not when this JSON was assembled — the client
-    // uses it to decide whether the board is actually fresh.
-    updatedAt: sourceUpdatedAt ?? new Date().toISOString(),
-    eventName: process.env.NEXT_PUBLIC_EVENT_NAME ?? "CAASUC 3 RCAF 2026",
-    pollMs,
-    banner,
-    incomingEvent,
-    holdStandings,
-    standings: buildStandings(rows, schools),
-    results: buildResults(rows, schools),
-    competitions,
-    news: news.filter((n) => n.published),
-    totalCompetitions: competitions.length,
-    // Only the published count. Publishing "18 results are decided but
-    // withheld" would be a small but real leak before an awarding ceremony.
-    counts: { published: counts.published },
-    warningCount: warnings.length,
-  });
-}
-
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    // Concurrent invocations inside one instance share a single upstream call.
-    inFlight = inFlight ?? build().finally(() => { inFlight = null; });
-    const body = await inFlight;
-    lastGood = { body, at: Date.now() };
-    return new Response(body, {
-      headers: {
-        "Content-Type": "application/json",
-        "Vercel-CDN-Cache-Control": CACHE,
-        "CDN-Cache-Control": CACHE,
-        "Cache-Control": "public, max-age=90",
-      },
-    });
-  } catch (err) {
-    console.error("standings route failed:", err);
-    if (lastGood) {
-      return new Response(lastGood.body, {
-        headers: {
+    const snap = await getStandingsPayload();
+    const headers: Record<string, string> = snap.stale
+      ? {
           "Content-Type": "application/json",
+          ETag: snap.etag,
           "Vercel-CDN-Cache-Control": "s-maxage=10, stale-while-revalidate=60",
           "Cache-Control": "public, max-age=30",
-        },
-      });
+        }
+      : {
+          "Content-Type": "application/json",
+          ETag: snap.etag,
+          "Vercel-CDN-Cache-Control": CACHE,
+          "CDN-Cache-Control": CACHE,
+          "Cache-Control": "public, max-age=90",
+        };
+
+    if (req.headers.get("if-none-match") === snap.etag) {
+      return new Response(null, { status: 304, headers });
     }
+
+    return new Response(snap.body, { headers });
+  } catch (err) {
+    console.error("standings route failed:", err);
     // Never leak the script URL, the token or a stack to the public page.
     return new Response(
       JSON.stringify({ ok: false, error: "Tally temporarily unavailable" }),
-      { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } },
+      {
+        status: 503,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      },
     );
   }
 }

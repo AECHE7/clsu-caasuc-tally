@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import {
   checkAuthCookies,
   friendlyUpstreamError,
@@ -6,6 +7,7 @@ import {
   sanitizeHttpUrl,
 } from "@/lib/auth.server";
 import { bumpLiveRevision } from "@/lib/liveSignal.server";
+import { invalidateStandingsCache } from "@/lib/standingsPayload.server";
 
 export const runtime = "nodejs";
 
@@ -247,6 +249,13 @@ export async function POST(req: Request) {
     }
 
     bumpLiveRevision();
+    await invalidateStandingsCache();
+    try {
+      revalidatePath("/");
+      revalidatePath("/display");
+    } catch {
+      // ignore revalidation errors in non-request contexts
+    }
     return Response.json({ ok: true, ...json }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("encode route upstream failure:", err);

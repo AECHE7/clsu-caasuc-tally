@@ -1,5 +1,6 @@
 "use client";
 
+import "./display.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { useTally, asOf, ago, ageMs, type Tally } from "@/lib/useTally";

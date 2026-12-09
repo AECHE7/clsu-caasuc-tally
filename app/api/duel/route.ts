@@ -76,7 +76,14 @@ export async function GET(req: Request) {
       if (!room) {
         return Response.json({ ok: false, error: "Room not found." }, { status: 404, headers: NO_STORE });
       }
-      return Response.json({ ok: true, room }, { headers: NO_STORE });
+      const roomEtag = `"${room.updatedAt}|${room.status}|${room.p1.score}|${room.p2?.score ?? 0}|${room.p1.ready}|${room.p2?.ready ?? false}"`;
+      if (req.headers.get("if-none-match") === roomEtag) {
+        return new Response(null, {
+          status: 304,
+          headers: { ...NO_STORE, ETag: roomEtag },
+        });
+      }
+      return Response.json({ ok: true, room }, { headers: { ...NO_STORE, ETag: roomEtag } });
     }
 
     const lounge = await listLounge();

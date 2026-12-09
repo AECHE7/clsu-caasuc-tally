@@ -1,5 +1,6 @@
 "use client";
 
+import "./arcade.css";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import FestivalLogo from "@/components/FestivalLogo";

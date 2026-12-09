@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import type { Standing } from "@/lib/standings";
 import {
   GAME_LABELS,
@@ -93,10 +92,19 @@ export default function DuelLobby({
       setQrUrl(null);
       return;
     }
+    let cancelled = false;
     const url = `${window.location.origin}/arcade?duel=${room.code}`;
-    QRCode.toDataURL(url, { width: 172, margin: 1 })
-      .then((data) => setQrUrl(data))
-      .catch(() => setQrUrl(null));
+    import("qrcode")
+      .then((mod) => mod.default.toDataURL(url, { width: 172, margin: 1 }))
+      .then((data) => {
+        if (!cancelled) setQrUrl(data);
+      })
+      .catch(() => {
+        if (!cancelled) setQrUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [showQr, room?.code]);
 
   const handleCopyInvite = async (code: string) => {
