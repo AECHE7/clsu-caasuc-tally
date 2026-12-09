@@ -576,7 +576,9 @@ export type SfxKind =
   | "match"
   | "win"
   | "shield"
-  | "perfect";
+  | "perfect"
+  | "count"
+  | "go";
 
 export function playArcadeSfx(kind: SfxKind, enabled: boolean) {
   if (!enabled) return;
@@ -644,6 +646,12 @@ export function playArcadeSfx(kind: SfxKind, enabled: boolean) {
       tone(659, 659, 0.1, "triangle", 0.09, 0.08);
       tone(784, 784, 0.1, "triangle", 0.18, 0.08);
       tone(1046, 1046, 0.24, "triangle", 0.27, 0.09);
+      break;
+    case "count":
+      tone(440, 440, 0.09, "square", 0, 0.05);
+      break;
+    case "go":
+      tone(880, 1175, 0.18, "square", 0, 0.07);
       break;
   }
 }

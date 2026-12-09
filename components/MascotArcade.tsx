@@ -29,7 +29,25 @@ import {
   IconTrophy,
 } from "./Icons";
 
-type GameStatus = "ready" | "playing" | "paused" | "gameover";
+type GameStatus = "ready" | "countdown" | "playing" | "paused" | "gameover";
+
+type Particle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  size: number;
+  life: number;
+};
+type ShockRing = {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  color: string;
+  life: number;
+};
 
 type DashObstacle = { x: number; w: number; h: number; kind: "speaker" | "hurdle" };
 type Collectible = {
@@ -109,8 +127,13 @@ export default function MascotArcade({
     lives: 3,
   });
   const [summary, setSummary] = useState<RunSummary | null>(null);
+  const [animatedScore, setAnimatedScore] = useState(0);
+  const [countdownText, setCountdownText] = useState<string | null>(null);
+  const [milestone, setMilestone] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const countdownTimersRef = useRef<number[]>([]);
+  const milestoneTimerRef = useRef<number | null>(null);
 
   // Mascot Match state + Peek Flash twist
   const [matchCards, setMatchCards] = useState<MatchCard[]>([]);
@@ -168,8 +191,87 @@ export default function MascotArcade({
     nextNoteId: 1,
     lanePulse: [0, 0, 0] as [number, number, number],
     floats: [] as FloatText[],
+    particles: [] as Particle[],
+    rings: [] as ShockRing[],
+    shakeTimer: 0,
+    flashTimer: 0,
+    flashColor: "#ef4444",
     bgOffset: 0,
   });
+
+  const spawnBurst = useCallback((x: number, y: number, color: string, count = 10) => {
+    const e = engRef.current;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+      const spd = 75 + Math.random() * 165;
+      e.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 45,
+        color: i % 3 === 0 ? "#ffffff" : color,
+        size: 3 + Math.random() * 3.5,
+        life: 0.45 + Math.random() * 0.35,
+      });
+    }
+  }, []);
+
+  const spawnRing = useCallback((x: number, y: number, color: string, maxR = 68) => {
+    engRef.current.rings.push({ x, y, r: 10, maxR, color, life: 0.42 });
+  }, []);
+
+  const triggerShake = useCallback((dur = 0.22, flashColor?: string) => {
+    engRef.current.shakeTimer = Math.max(engRef.current.shakeTimer, dur);
+    if (flashColor) {
+      engRef.current.flashColor = flashColor;
+      engRef.current.flashTimer = 0.2;
+    }
+  }, []);
+
+  const notifyMilestone = useCallback((combo: number) => {
+    const label =
+      combo === 5
+        ? "5× ON FIRE!"
+        : combo === 10
+          ? "10× UNSTOPPABLE!"
+          : combo === 15
+            ? "15× LEGENDARY!"
+            : combo === 20
+              ? "20× FESTIVAL GOD!"
+              : null;
+    if (!label) return;
+    setMilestone(label);
+    if (milestoneTimerRef.current) window.clearTimeout(milestoneTimerRef.current);
+    milestoneTimerRef.current = window.setTimeout(() => setMilestone(null), 1300);
+  }, []);
+
+  // Animated arcade score count-up on Game Over
+  useEffect(() => {
+    if (status !== "gameover" || !summary) return;
+    const target = summary.score;
+    if (target <= 0) {
+      setAnimatedScore(0);
+      return;
+    }
+    const start = performance.now();
+    const dur = 650;
+    let raf = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setAnimatedScore(Math.round(target * eased));
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [status, summary]);
+
+  useEffect(() => {
+    return () => {
+      countdownTimersRef.current.forEach((t) => window.clearTimeout(t));
+      if (milestoneTimerRef.current) window.clearTimeout(milestoneTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const loaded = loadArcadeProfile();
@@ -254,8 +356,35 @@ export default function MascotArcade({
   }, []);
 
   const startGame = useCallback(() => {
+    countdownTimersRef.current.forEach((t) => window.clearTimeout(t));
+    countdownTimersRef.current = [];
     setPickerOpen(false);
+    setMilestone(null);
     const cur = gameRef.current;
+
+    const beginCountdown = (onGo: () => void) => {
+      setStatus("countdown");
+      statusRef.current = "countdown";
+      setCountdownText("3");
+      playArcadeSfx("count", sfxRef.current);
+      const t1 = window.setTimeout(() => {
+        setCountdownText("2");
+        playArcadeSfx("count", sfxRef.current);
+      }, 360);
+      const t2 = window.setTimeout(() => {
+        setCountdownText("1");
+        playArcadeSfx("count", sfxRef.current);
+      }, 720);
+      const t3 = window.setTimeout(() => {
+        setCountdownText("GO!");
+        playArcadeSfx("go", sfxRef.current);
+        triggerHaptic("tap");
+        onGo();
+      }, 1080);
+      const t4 = window.setTimeout(() => setCountdownText(null), 1440);
+      countdownTimersRef.current = [t1, t2, t3, t4];
+    };
+
     if (cur === "match") {
       const deck = buildMatchDeck(profileRef.current.school);
       setMatchCards(deck);
@@ -282,9 +411,10 @@ export default function MascotArcade({
         timeLeft: 60,
         lives: 3,
       });
-      setStatus("playing");
-      statusRef.current = "playing";
-      playArcadeSfx("flip", sfxRef.current);
+      beginCountdown(() => {
+        setStatus("playing");
+        statusRef.current = "playing";
+      });
       return;
     }
 
@@ -321,6 +451,11 @@ export default function MascotArcade({
       nextNoteId: 1,
       lanePulse: [0, 0, 0],
       floats: [],
+      particles: [],
+      rings: [],
+      shakeTimer: 0,
+      flashTimer: 0,
+      flashColor: "#ef4444",
       bgOffset: 0,
     };
     setThumbPct(50);
@@ -335,9 +470,10 @@ export default function MascotArcade({
       timeLeft: startDuration,
       lives: 3,
     });
-    setStatus("playing");
-    statusRef.current = "playing";
-    playArcadeSfx("jump", sfxRef.current);
+    beginCountdown(() => {
+      setStatus("playing");
+      statusRef.current = "playing";
+    });
   }, []);
 
   const triggerJump = useCallback(() => {
@@ -807,6 +943,9 @@ export default function MascotArcade({
                 e.obstacles.splice(i, 1);
                 playArcadeSfx("shield", sfxRef.current);
                 triggerHaptic("clutch");
+                spawnBurst(e.px + 30, e.py + 28, "#38bdf8", 14);
+                spawnRing(e.px + 30, e.py + 28, "#38bdf8", 85);
+                triggerShake(0.24, "#38bdf8");
                 e.floats.push({
                   x: e.px + 30,
                   y: e.py - 10,
@@ -815,6 +954,8 @@ export default function MascotArcade({
                   life: 1.0,
                 });
               } else {
+                triggerShake(0.32, "#ef4444");
+                spawnBurst(e.px + 30, e.py + 28, "#ef4444", 16);
                 finishRun();
                 break;
               }
@@ -846,6 +987,9 @@ export default function MascotArcade({
               } else if (it.kind === "torch") {
                 e.feverTimer = 6;
                 playArcadeSfx("fever", sfxRef.current);
+                spawnBurst(it.x, it.y, "#f97316", 14);
+                spawnRing(it.x, it.y, "#facc15", 82);
+                triggerShake(0.16, "#facc15");
                 e.floats.push({
                   x: it.x,
                   y: it.y,
@@ -862,7 +1006,9 @@ export default function MascotArcade({
                 if (it.kind === "bronze") e.bronzes += 1;
                 e.combo += 1;
                 if (e.combo > e.maxCombo) e.maxCombo = e.combo;
+                notifyMilestone(e.combo);
                 playArcadeSfx("medal", sfxRef.current);
+                spawnBurst(it.x, it.y, it.kind === "gold" ? "#facc15" : "#e2e8f0", 8);
                 e.floats.push({
                   x: it.x,
                   y: it.y,
@@ -939,6 +1085,8 @@ export default function MascotArcade({
                 e.squash = 0.78;
                 playArcadeSfx("hit", sfxRef.current);
                 triggerHaptic("hit");
+                triggerShake(0.28, "#ef4444");
+                spawnBurst(it.x, it.y, "#ef4444", 12);
                 e.floats.push({
                   x: it.x,
                   y: it.y,
@@ -1045,6 +1193,25 @@ export default function MascotArcade({
           if (e.floats[i].life <= 0) e.floats.splice(i, 1);
         }
 
+        for (let i = e.particles.length - 1; i >= 0; i--) {
+          const pt = e.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 380 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) e.particles.splice(i, 1);
+        }
+
+        for (let i = e.rings.length - 1; i >= 0; i--) {
+          const rg = e.rings[i];
+          rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 11);
+          rg.life -= dt;
+          if (rg.life <= 0) e.rings.splice(i, 1);
+        }
+
+        if (e.shakeTimer > 0) e.shakeTimer = Math.max(0, e.shakeTimer - dt);
+        if (e.flashTimer > 0) e.flashTimer = Math.max(0, e.flashTimer - dt);
+
         hudSync += dt;
         if (hudSync >= 0.08) {
           hudSync = 0;
@@ -1061,11 +1228,31 @@ export default function MascotArcade({
       }
 
       // --- RENDER SCENE ---
+      ctx.save();
+      if (e.shakeTimer > 0) {
+        const mag = e.shakeTimer * 18;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
       const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
       sky.addColorStop(0, e.feverTimer > 0 ? "#2c1020" : "#081020");
       sky.addColorStop(1, e.feverTimer > 0 ? "#1a1333" : "#14223e");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // Animated background stage equalizer bars & festival crowd horizon
+      ctx.save();
+      const eqBars = 16;
+      const barW = CANVAS_W / eqBars;
+      for (let b = 0; b < eqBars; b++) {
+        const speedMult = e.feverTimer > 0 ? 0.008 : 0.0038;
+        const h =
+          14 +
+          Math.abs(Math.sin(now * speedMult + b * 0.7)) * (e.feverTimer > 0 ? 48 : 26);
+        ctx.fillStyle = e.feverTimer > 0 ? "rgba(250, 204, 21, 0.12)" : accent + "18";
+        ctx.fillRect(b * barW + 4, GROUND_Y - h, barW - 8, h);
+      }
+      ctx.restore();
 
       // Animated sweeping festival spotlights
       const sweep = Math.sin(now / 900) * 38;
@@ -1250,6 +1437,26 @@ export default function MascotArcade({
         ctx.restore();
       }
 
+      // Render radial shockwave rings & pixel particle bursts
+      for (const rg of e.rings) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rg.life * 2.1);
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const pt of e.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life * 1.6);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+        ctx.restore();
+      }
+
       for (const ft of e.floats) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, ft.life);
@@ -1259,6 +1466,16 @@ export default function MascotArcade({
         ctx.fillText(ft.text, ft.x, ft.y);
         ctx.restore();
       }
+
+      if (e.flashTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = e.flashTimer * 1.1;
+        ctx.fillStyle = e.flashColor;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx.restore();
+      }
+
+      ctx.restore();
 
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -1548,7 +1765,23 @@ export default function MascotArcade({
           </div>
         )}
 
-        <div className={"arcade-canvas-wrap" + (game === "match" ? " is-match" : "")}>
+        <div
+          className={
+            "arcade-canvas-wrap" +
+            (game === "match" ? " is-match" : "") +
+            (hud.fever > 0 ? " is-fever" : "")
+          }
+        >
+          {milestone && (
+            <div className="arcade-milestone-toast" role="status" aria-live="polite">
+              {milestone}
+            </div>
+          )}
+          {peeking && (
+            <div className="arcade-peek-banner" role="status">
+              PEEK FLASH ACTIVE!
+            </div>
+          )}
           {game === "match" ? (
             <div className="match-board" aria-label="SUC Mascot Match board">
               {(matchCards.length > 0
@@ -1621,22 +1854,61 @@ export default function MascotArcade({
           )}
 
           {status === "ready" && (
-            <div className="arcade-overlay" onClick={startGame}>
-              <MascotSprite code={profile.school} size={68} mode="celebrate" />
+            <div className="arcade-overlay ready-stage" onClick={startGame}>
+              <div
+                className="ready-mascot-ring"
+                style={{ "--ring-accent": accent } as React.CSSProperties}
+              >
+                <MascotSprite code={profile.school} size={74} mode="celebrate" />
+              </div>
+              <div className="ready-best-pill">
+                <IconTrophy size={12} />
+                <span>BEST TO BEAT: {hydrated ? profile.bestScores[game] : 0}</span>
+              </div>
               <h3>{GAME_LABELS[game]}</h3>
-              <p>
-                {game === "dash"
-                  ? "Jump & double-jump over stage speakers. Grab Cyan Shields (saves 1 hit!) and 2× Torches!"
-                  : game === "catch"
-                    ? "Slide to catch Medals, +30 Mega Trophies, Hearts & Purple Magnets! Dodge red whistles!"
-                    : game === "match"
-                      ? `Match 8 SUC pairs in 60s! Use 1× Peek Flash & match ${profile.school} for a 2× Pride Bonus!`
-                      : "Tap the 3 stage beat pads (or A / S / D) right when notes hit the golden line!"}
-              </p>
+              <div className="ready-legend">
+                {game === "dash" ? (
+                  <>
+                    <span>TAP Jump ×2</span>
+                    <span className="chip-cyan">SH Shield</span>
+                    <span className="chip-gold">2× Fever</span>
+                  </>
+                ) : game === "catch" ? (
+                  <>
+                    <span>SLIDE Move</span>
+                    <span className="chip-purple">MG Magnet</span>
+                    <span className="chip-gold">+30 Trophy</span>
+                    <span className="chip-red">✕ Dodge</span>
+                  </>
+                ) : game === "match" ? (
+                  <>
+                    <span>8 SUC Pairs</span>
+                    <span className="chip-cyan">1× Peek Flash</span>
+                    <span className="chip-gold">2× {profile.school} Bonus</span>
+                  </>
+                ) : (
+                  <>
+                    <span>◀ ● ▶ Tap on Beat</span>
+                    <span className="chip-cyan">2× Star Notes</span>
+                    <span className="chip-gold">12× Fever</span>
+                  </>
+                )}
+              </div>
               <button type="button" className="arcade-play-btn" onClick={startGame}>
                 <IconPlay size={16} />
                 <span>Play as {profile.school}</span>
               </button>
+            </div>
+          )}
+
+          {countdownText && (
+            <div className="arcade-countdown-overlay" aria-live="assertive">
+              <span
+                key={countdownText}
+                className={"arcade-countdown-num" + (countdownText === "GO!" ? " is-go" : "")}
+              >
+                {countdownText}
+              </span>
             </div>
           )}
 
@@ -1715,9 +1987,33 @@ export default function MascotArcade({
           </div>
         )}
 
-        {/* Upgraded Esports Trading-Card Shareable Score Card */}
+        {/* Upgraded Esports Trading-Card Shareable Score Card + Celebratory Confetti */}
         {status === "gameover" && summary && tier && (
           <div className="arcade-result-wrap">
+            {(summary.isNewBest || summary.newBadges.length > 0 || summary.score >= 150) && (
+              <div className="arcade-confetti" aria-hidden="true">
+                {Array.from({ length: 24 }, (_, ci) => (
+                  <span
+                    key={ci}
+                    className="arcade-conf-piece"
+                    style={
+                      {
+                        left: `${(ci * 17 + 7) % 94}%`,
+                        animationDelay: `${(ci % 8) * 0.08}s`,
+                        background:
+                          ci % 4 === 0
+                            ? "#facc15"
+                            : ci % 4 === 1
+                              ? accent
+                              : ci % 4 === 2
+                                ? "#38bdf8"
+                                : "#f43f5e",
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+              </div>
+            )}
             <div
               className="arcade-share-card holo"
               style={
@@ -1778,7 +2074,7 @@ export default function MascotArcade({
                 <div>
                   <span>SCORE</span>
                   <strong>
-                    {summary.score}
+                    {animatedScore}
                     {summary.isNewBest && <em>BEST</em>}
                   </strong>
                 </div>
@@ -1835,6 +2131,16 @@ export default function MascotArcade({
               </button>
             </div>
             {shareMsg && <div className="arcade-share-msg">{shareMsg}</div>}
+            {(() => {
+              const nextLocked = ARCADE_BADGES.find((b) => !profile.badges.includes(b.id));
+              if (!nextLocked) return null;
+              return (
+                <div className="arcade-next-badge">
+                  <span>NEXT BADGE</span>
+                  <strong>{nextLocked.name}</strong> — {nextLocked.desc}
+                </div>
+              );
+            })()}
           </div>
         )}
       </section>
