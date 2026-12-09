@@ -6896,8 +6896,8 @@ button.primary,
 }
 
 
-/* ---------- 24-Frame (6x4 Grid) GPU Sprite Sheet Playback ---------- */
-@keyframes sheet24Col {
+/* ---------- 30-Frame (6x5 Grid) Pro Pixel-Animation GPU Playback ---------- */
+@keyframes sheet30Col {
   from {
     background-position-x: 0;
   }
@@ -6906,42 +6906,41 @@ button.primary,
   }
 }
 
-@keyframes sheet24Row {
+@keyframes sheet30Row {
   from {
     background-position-y: 0;
   }
   to {
-    background-position-y: calc(var(--sprite-size, 34px) * -4);
+    background-position-y: calc(var(--sprite-size, 34px) * -5);
   }
 }
 
 .pixel-sheet {
   background-repeat: no-repeat;
-  background-size: calc(var(--sprite-size, 34px) * 6) calc(var(--sprite-size, 34px) * 4);
+  background-size: calc(var(--sprite-size, 34px) * 6) calc(var(--sprite-size, 34px) * 5);
   background-position: 0 0;
 }
 
-/* 8-pose 24-frame idle loop (2.4s = 10 FPS — every signature action pose reads clearly!) */
+/* 15 FPS weighty 30-frame idle loop (2.0s cycle with pro slow-in/fast-snap timing chart) */
 .pixel-sheet.sheet-idle {
   animation:
-    sheet24Col 0.6s steps(6, end) infinite,
-    sheet24Row 2.4s steps(4, end) infinite;
+    sheet30Col 0.4s steps(6, end) infinite,
+    sheet30Row 2s steps(5, end) infinite;
 }
 
-/* 8-pose 24-frame sprint loop (1.12s = 21.4 FPS — high-energy dash!) */
+/* 30 FPS full-speed sprint loop (1.0s cycle) */
 .pixel-sheet.sheet-sprint {
   animation:
-    sheet24Col 0.28s steps(6, end) infinite,
-    sheet24Row 1.12s steps(4, end) infinite,
+    sheet30Col 0.2s steps(6, end) infinite,
+    sheet30Row 1s steps(5, end) infinite,
     pixelHop 0.42s ease-in-out infinite;
 }
 
-/* 8-pose 24-frame victory loop (1.6s = 15 FPS — energetic celebration!) */
+/* 20 FPS energetic victory loop (1.5s cycle — baked parabolic arc & impact flashes!) */
 .pixel-sheet.sheet-celebrate {
   animation:
-    sheet24Col 0.4s steps(6, end) infinite,
-    sheet24Row 1.6s steps(4, end) infinite,
-    mascotCelebrate 0.9s ease-in-out infinite;
+    sheet30Col 0.3s steps(6, end) infinite,
+    sheet30Row 1.5s steps(5, end) infinite;
 }
 
 .mascot-stage.cheering {

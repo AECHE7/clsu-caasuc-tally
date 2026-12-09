@@ -196,7 +196,7 @@ export default function MascotArcade({
 
   useEffect(() => {
     const img = new Image();
-    img.src = `/mascots/sheets24/${profile.school}.webp`;
+    img.src = `/mascots/sheets30/${profile.school}.webp`;
     img.onload = () => {
       spriteImgRef.current = img;
     };
@@ -1136,15 +1136,15 @@ export default function MascotArcade({
           ctx.restore();
         }
 
-        // Dancing 24-frame SUC mascot centered on top-left stage podium
+        // Dancing 30-frame SUC mascot centered on top-left stage podium
         if (spriteImgRef.current) {
           const sheet = spriteImgRef.current;
-          const fps = e.feverTimer > 0 ? 24 : 18;
-          const frameIdx = Math.floor((now / 1000) * fps) % 24;
+          const fps = e.feverTimer > 0 ? 30 : 20;
+          const frameIdx = Math.floor((now / 1000) * fps) % 30;
           const col = frameIdx % 6;
           const row = Math.floor(frameIdx / 6);
-          const fw = Math.floor(sheet.naturalWidth / 6) || 128;
-          const fh = Math.floor(sheet.naturalHeight / 4) || 128;
+          const fw = Math.floor(sheet.naturalWidth / 6) || 160;
+          const fh = Math.floor(sheet.naturalHeight / 5) || 160;
           const sz = 78;
           ctx.save();
           ctx.translate(58, 220);
@@ -1229,12 +1229,12 @@ export default function MascotArcade({
         }
         if (spriteImgRef.current) {
           const sheet = spriteImgRef.current;
-          const fps = e.feverTimer > 0 ? 24 : isPlaying ? 20 : 15;
-          const frameIdx = Math.floor((now / 1000) * fps) % 24;
+          const fps = e.feverTimer > 0 ? 30 : isPlaying ? 24 : 15;
+          const frameIdx = Math.floor((now / 1000) * fps) % 30;
           const col = frameIdx % 6;
           const row = Math.floor(frameIdx / 6);
-          const frameW = Math.floor(sheet.naturalWidth / 6) || 128;
-          const frameH = Math.floor(sheet.naturalHeight / 4) || 128;
+          const frameW = Math.floor(sheet.naturalWidth / 6) || 160;
+          const frameH = Math.floor(sheet.naturalHeight / 5) || 160;
           ctx.drawImage(
             sheet,
             col * frameW,

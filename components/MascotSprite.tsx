@@ -112,7 +112,7 @@ export default function MascotSprite({
         style={{
           width: size,
           height: size,
-          backgroundImage: `url(/mascots/sheets24/${upper}.webp)`,
+          backgroundImage: `url(/mascots/sheets30/${upper}.webp)`,
         }}
       />
     </span>
