@@ -95,6 +95,20 @@ export const ARCADE_BADGES: BadgeDef[] = [
     tier: "legend",
     shortIcon: "4X",
   },
+  {
+    id: "duelist",
+    name: "Arena Duelist",
+    desc: "Complete an online 1v1 duel",
+    tier: "silver",
+    shortIcon: "1V1",
+  },
+  {
+    id: "rival_victor",
+    name: "Rival Victor",
+    desc: "Win an online 1v1 SUC duel",
+    tier: "gold",
+    shortIcon: "WIN",
+  },
 ];
 
 export const GAME_LABELS: Record<ArcadeGameId, string> = {
@@ -265,6 +279,36 @@ export function evaluateRun(
       newBadges: newlyUnlocked,
     },
   };
+}
+
+export function grantDuelBadges(
+  profile: ArcadeProfile,
+  won: boolean,
+): { updated: ArcadeProfile; newBadges: BadgeDef[] } {
+  const unlocked = new Set(profile.badges);
+  const newBadges: BadgeDef[] = [];
+
+  const grant = (id: string) => {
+    if (!unlocked.has(id)) {
+      unlocked.add(id);
+      const def = ARCADE_BADGES.find((b) => b.id === id);
+      if (def) newBadges.push(def);
+    }
+  };
+
+  grant("duelist");
+  if (won) grant("rival_victor");
+
+  if (newBadges.length === 0) {
+    return { updated: profile, newBadges: [] };
+  }
+
+  const updated: ArcadeProfile = {
+    ...profile,
+    badges: Array.from(unlocked),
+  };
+  saveArcadeProfile(updated);
+  return { updated, newBadges };
 }
 
 function loadImg(src: string): Promise<HTMLImageElement | null> {
@@ -547,6 +591,227 @@ export async function generateShareCardBlob(opts: {
   ctx.fillStyle = "#94a3b8";
   ctx.font = "700 21px system-ui, -apple-system, sans-serif";
   ctx.fillText("Play & Track Live Standings · clsu-caasuc-tally.vercel.app/arcade", W / 2, 1278);
+
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
+}
+
+/**
+ * Generates a 1080x1350 holographic 1v1 VERSUS trading-card PNG for social sharing.
+ */
+export async function generateDuelShareCardBlob(opts: {
+  roomCode: string;
+  game: ArcadeGameId;
+  meName: string;
+  meSchool: string;
+  meScore: number;
+  meStanding?: ShareStanding | null;
+  rivalName: string;
+  rivalSchool: string;
+  rivalScore: number;
+  rivalStanding?: ShareStanding | null;
+  outcome: "win" | "loss" | "draw";
+}): Promise<Blob | null> {
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const meAccent = SUC_COLORS[opts.meSchool] ?? "#22c55e";
+  const rivalAccent = SUC_COLORS[opts.rivalSchool] ?? "#f59e0b";
+  const bannerColor =
+    opts.outcome === "win" ? "#4ade80" : opts.outcome === "draw" ? "#facc15" : "#38bdf8";
+  const bannerText =
+    opts.outcome === "win"
+      ? "1V1 DUEL VICTORY!"
+      : opts.outcome === "draw"
+        ? "1V1 DEAD HEAT DRAW!"
+        : "1V1 DUEL SHOWDOWN";
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#070d1b");
+  bg.addColorStop(0.5, "#111b33");
+  bg.addColorStop(1, "#060b16");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Split holographic left/right aura
+  const leftGlow = ctx.createRadialGradient(290, 560, 20, 290, 560, 320);
+  leftGlow.addColorStop(0, meAccent + "55");
+  leftGlow.addColorStop(1, "transparent");
+  ctx.fillStyle = leftGlow;
+  ctx.fillRect(40, 220, 520, 680);
+
+  const rightGlow = ctx.createRadialGradient(W - 290, 560, 20, W - 290, 560, 320);
+  rightGlow.addColorStop(0, rivalAccent + "55");
+  rightGlow.addColorStop(1, "transparent");
+  ctx.fillStyle = rightGlow;
+  ctx.fillRect(W - 560, 220, 520, 680);
+
+  // Card frame
+  drawRoundedRect(ctx, 36, 36, W - 72, H - 72, 38);
+  const frameGrad = ctx.createLinearGradient(36, 36, W - 36, H - 36);
+  frameGrad.addColorStop(0, meAccent);
+  frameGrad.addColorStop(0.5, "#facc15");
+  frameGrad.addColorStop(1, rivalAccent);
+  ctx.strokeStyle = frameGrad;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  const [logoImg, meImg, rivalImg] = await Promise.all([
+    loadImg("/logos/rcaf-2026-logo.png"),
+    loadImg(`/mascots/${opts.meSchool}.png`),
+    loadImg(`/mascots/${opts.rivalSchool}.png`),
+  ]);
+
+  if (logoImg) {
+    ctx.drawImage(logoImg, 84, 78, 86, 86);
+  }
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#facc15";
+  ctx.font = "800 26px system-ui, -apple-system, sans-serif";
+  ctx.fillText("CAASUC 3 RCAF 2026", logoImg ? 186 : 84, 114);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "700 21px system-ui, -apple-system, sans-serif";
+  ctx.fillText(`FAN ARCADE · ROOM ${opts.roomCode}`, logoImg ? 186 : 84, 148);
+
+  drawRoundedRect(ctx, W - 320, 88, 236, 54, 27);
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
+  ctx.fill();
+  ctx.strokeStyle = bannerColor;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "800 20px system-ui, -apple-system, sans-serif";
+  ctx.fillText(GAME_LABELS[opts.game], W - 202, 122);
+
+  // Outcome Banner
+  drawRoundedRect(ctx, W / 2 - 250, 210, 500, 62, 31);
+  ctx.fillStyle = bannerColor + "26";
+  ctx.fill();
+  ctx.strokeStyle = bannerColor;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = bannerColor;
+  ctx.font = "900 28px system-ui, -apple-system, sans-serif";
+  ctx.fillText(bannerText, W / 2, 250);
+
+  // Face-Off Cards
+  const drawSide = (
+    cx: number,
+    img: HTMLImageElement | null,
+    name: string,
+    school: string,
+    score: number,
+    accent: string,
+    isWinner: boolean,
+    standing?: ShareStanding | null,
+  ) => {
+    drawRoundedRect(ctx, cx - 210, 314, 420, 660, 28);
+    ctx.fillStyle = "rgba(11, 18, 34, 0.84)";
+    ctx.fill();
+    ctx.strokeStyle = isWinner ? "#facc15" : accent + "88";
+    ctx.lineWidth = isWinner ? 4 : 2;
+    ctx.stroke();
+
+    if (isWinner) {
+      drawRoundedRect(ctx, cx - 95, 294, 190, 40, 20);
+      ctx.fillStyle = "#facc15";
+      ctx.fill();
+      ctx.fillStyle = "#0b1220";
+      ctx.font = "900 18px system-ui, -apple-system, sans-serif";
+      ctx.fillText("WINNER", cx, 320);
+    }
+
+    if (img) {
+      ctx.drawImage(img, cx - 135, 360, 270, 270);
+    }
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 34px system-ui, -apple-system, sans-serif";
+    ctx.fillText((name.trim() || "Delegate").slice(0, 18), cx, 676);
+
+    ctx.fillStyle = accent;
+    ctx.font = "800 24px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`${school} · ${MASCOT_MONIKER[school] ?? school}`.slice(0, 24), cx, 716);
+
+    if (standing && standing.points > 0) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 18px system-ui, -apple-system, sans-serif";
+      ctx.fillText(`CAASUC #${standing.position} (${standing.points} pts)`, cx, 750);
+    }
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 18px system-ui, -apple-system, sans-serif";
+    ctx.fillText("FINAL SCORE", cx, 822);
+
+    ctx.fillStyle = isWinner ? "#facc15" : "#f8fafc";
+    ctx.font = "900 84px system-ui, -apple-system, sans-serif";
+    ctx.fillText(String(score), cx, 912);
+  };
+
+  drawSide(
+    296,
+    meImg,
+    opts.meName,
+    opts.meSchool,
+    opts.meScore,
+    meAccent,
+    opts.meScore > opts.rivalScore,
+    opts.meStanding,
+  );
+  drawSide(
+    W - 296,
+    rivalImg,
+    opts.rivalName,
+    opts.rivalSchool,
+    opts.rivalScore,
+    rivalAccent,
+    opts.rivalScore > opts.meScore,
+    opts.rivalStanding,
+  );
+
+  // Center VS Emblem
+  ctx.beginPath();
+  ctx.arc(W / 2, 620, 48, 0, Math.PI * 2);
+  ctx.fillStyle = "#0b1220";
+  ctx.fill();
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#facc15";
+  ctx.font = "900 32px system-ui, -apple-system, sans-serif";
+  ctx.fillText("VS", W / 2, 631);
+
+  // Bottom summary + URL
+  drawRoundedRect(ctx, 84, 1026, W - 168, 120, 22);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.14)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+  const diff = Math.abs(opts.meScore - opts.rivalScore);
+  ctx.fillText(
+    opts.outcome === "draw"
+      ? `TIED AT ${opts.meScore} POINTS EACH`
+      : `${opts.meScore > opts.rivalScore ? opts.meSchool : opts.rivalSchool} WON BY ${diff} PTS`,
+    W / 2,
+    1078,
+  );
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "600 19px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Challenge your campus rivals · clsu-caasuc-tally.vercel.app/arcade", W / 2, 1118);
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+  ctx.fillText("CAASUC III REGIONAL CULTURE AND ARTS FESTIVAL 2026", W / 2, 1272);
 
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
 }

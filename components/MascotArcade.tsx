@@ -13,6 +13,7 @@ import {
   evaluateRun,
   generateShareCardBlob,
   getRankTier,
+  grantDuelBadges,
   loadArcadeProfile,
   playArcadeSfx,
   saveArcadeProfile,
@@ -20,6 +21,17 @@ import {
   type ArcadeProfile,
   type RunSummary,
 } from "@/lib/arcade";
+import {
+  createSeededRng,
+  duelRequest,
+  getOrCreateDuelPlayerId,
+  type DuelLeaderboardRow,
+  type DuelLoungeResponse,
+  type DuelOpenLobby,
+  type DuelRoom,
+  type DuelRoomResponse,
+} from "@/lib/duel";
+import DuelLobby from "./DuelLobby";
 import {
   IconCheck,
   IconChevronDown,
@@ -82,12 +94,26 @@ type MatchCard = {
   matched: boolean;
 };
 
-function buildMatchDeck(favoriteSchool: string): MatchCard[] {
-  const others = SUC_CODES.filter((c) => c !== favoriteSchool).sort(
-    () => Math.random() - 0.5,
-  );
-  const chosen = [favoriteSchool, ...others.slice(0, 7)];
-  const doubled = [...chosen, ...chosen].sort(() => Math.random() - 0.5);
+function shuffleWithRng<T>(arr: T[], rng: () => number): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+function buildMatchDeck(
+  favoriteSchool: string,
+  rng: () => number = Math.random,
+  sharedDuelDeck = false,
+): MatchCard[] {
+  const chosen = sharedDuelDeck
+    ? shuffleWithRng(SUC_CODES, rng).slice(0, 8)
+    : [favoriteSchool, ...shuffleWithRng(SUC_CODES.filter((c) => c !== favoriteSchool), rng).slice(0, 7)];
+  const doubled = shuffleWithRng([...chosen, ...chosen], rng);
   return doubled.map((code, uid) => ({
     uid,
     code,
@@ -117,6 +143,23 @@ export default function MascotArcade({
   const [sfxOn, setSfxOn] = useState(true);
   const [thumbPct, setThumbPct] = useState(50);
   const [badgeFilter, setBadgeFilter] = useState<"all" | "earned" | "locked">("all");
+
+  // Online 1v1 Duel state
+  const [arcadeMode, setArcadeMode] = useState<"solo" | "duel">("solo");
+  const [playerId, setPlayerId] = useState<string>("");
+  const [activeCode, setActiveCode] = useState<string | null>(null);
+  const [activeRoom, setActiveRoom] = useState<DuelRoom | null>(null);
+  const [lounge, setLounge] = useState<DuelOpenLobby[]>([]);
+  const [duelLeaderboard, setDuelLeaderboard] = useState<DuelLeaderboardRow[]>([]);
+  const [duelLoading, setDuelLoading] = useState(false);
+  const [duelError, setDuelError] = useState<string | null>(null);
+  const rngRef = useRef<() => number>(Math.random);
+  const duelPlayingRef = useRef(false);
+  const arcadeModeRef = useRef<"solo" | "duel">("solo");
+  const activeCodeRef = useRef<string | null>(null);
+  const playerIdRef = useRef<string>("");
+  const duelStartedRef = useRef<string | null>(null);
+  const duelBadgedRef = useRef<string | null>(null);
 
   const [hud, setHud] = useState({
     score: 0,
@@ -278,8 +321,150 @@ export default function MascotArcade({
     const loaded = loadArcadeProfile();
     setProfile(loaded);
     profileRef.current = loaded;
+    const pid = getOrCreateDuelPlayerId();
+    setPlayerId(pid);
+    playerIdRef.current = pid;
     setHydrated(true);
+
+    try {
+      const codeFromUrl = new URLSearchParams(window.location.search).get("duel");
+      if (codeFromUrl && /^[a-zA-Z0-9]{4,8}$/.test(codeFromUrl.trim())) {
+        const cleanCode = codeFromUrl.trim().toUpperCase();
+        setArcadeMode("duel");
+        setDuelLoading(true);
+        duelRequest<DuelRoomResponse>({
+          action: "join",
+          code: cleanCode,
+          playerId: pid,
+          name: loaded.playerName.trim() || "CAASUC Player",
+          school: loaded.school,
+        })
+          .then((res) => {
+            setActiveCode(res.room.code);
+            setActiveRoom(res.room);
+            setDuelError(null);
+          })
+          .catch((err) => {
+            setDuelError(err instanceof Error ? err.message : "Could not join room.");
+          })
+          .finally(() => setDuelLoading(false));
+      }
+    } catch {
+      // ignore query param error
+    }
   }, []);
+
+  useEffect(() => {
+    activeCodeRef.current = activeCode;
+  }, [activeCode]);
+
+  useEffect(() => {
+    arcadeModeRef.current = arcadeMode;
+  }, [arcadeMode]);
+
+  useEffect(() => {
+    duelPlayingRef.current = arcadeMode === "duel" && activeRoom?.status === "playing";
+  }, [arcadeMode, activeRoom?.status]);
+
+  const fetchLounge = useCallback(async () => {
+    try {
+      const res = await fetch("/api/duel", { cache: "no-store" });
+      const json = (await res.json()) as Partial<DuelLoungeResponse> & { error?: string };
+      if (res.ok && json.ok) {
+        setLounge(json.lobbies ?? []);
+        setDuelLeaderboard(json.leaderboard ?? []);
+      }
+    } catch {
+      // ignore transient network error
+    }
+  }, []);
+
+  // Poll Lounge when in 1v1 mode with no active room
+  useEffect(() => {
+    if (arcadeMode !== "duel" || activeCode) return;
+    void fetchLounge();
+    const id = window.setInterval(() => void fetchLounge(), 3500);
+    return () => window.clearInterval(id);
+  }, [arcadeMode, activeCode, fetchLounge]);
+
+  // Poll active 1v1 Room every 1.2s
+  useEffect(() => {
+    if (arcadeMode !== "duel" || !activeCode) return;
+    let cancelled = false;
+    const pollRoom = async () => {
+      try {
+        const res = await fetch(`/api/duel?code=${encodeURIComponent(activeCode)}`, {
+          cache: "no-store",
+        });
+        if (res.status === 404) {
+          if (!cancelled) {
+            setActiveCode(null);
+            setActiveRoom(null);
+          }
+          return;
+        }
+        const json = (await res.json()) as Partial<DuelRoomResponse>;
+        if (!cancelled && res.ok && json.ok && json.room) {
+          if (json.room.status === "redirected" && json.room.redirectCode) {
+            setActiveCode(json.room.redirectCode);
+            return;
+          }
+          setActiveRoom(json.room);
+        }
+      } catch {
+        // ignore poll jitter
+      }
+    };
+    void pollRoom();
+    const id = window.setInterval(() => void pollRoom(), 1200);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [arcadeMode, activeCode]);
+
+  // Live score heartbeat while actively playing a 1v1 match
+  useEffect(() => {
+    if (arcadeMode !== "duel" || !activeCode || activeRoom?.status !== "playing" || status !== "playing") {
+      return;
+    }
+    const id = window.setInterval(() => {
+      const pid = playerIdRef.current;
+      const code = activeCodeRef.current;
+      if (!pid || !code || statusRef.current !== "playing") return;
+      const curScore =
+        gameRef.current === "match" ? matchStateRef.current.score : Math.floor(engRef.current.score);
+      const curCombo =
+        gameRef.current === "match" ? matchStateRef.current.maxCombo : engRef.current.maxCombo;
+      duelRequest<DuelRoomResponse>({
+        action: "heartbeat",
+        code,
+        playerId: pid,
+        score: curScore,
+        combo: curCombo,
+      })
+        .then((res) => {
+          if (res.room) setActiveRoom(res.room);
+        })
+        .catch(() => {});
+    }, 1300);
+    return () => window.clearInterval(id);
+  }, [arcadeMode, activeCode, activeRoom?.status, status]);
+
+  // Grant 1v1 achievement badges once when a duel finishes
+  useEffect(() => {
+    if (!activeRoom || activeRoom.status !== "finished" || !activeRoom.p2) return;
+    const key = `${activeRoom.code}:${activeRoom.startsAt ?? ""}`;
+    if (duelBadgedRef.current === key) return;
+    duelBadgedRef.current = key;
+    const pid = playerIdRef.current;
+    const me = activeRoom.p1.id === pid ? activeRoom.p1 : activeRoom.p2;
+    const rival = activeRoom.p1.id === pid ? activeRoom.p2 : activeRoom.p1;
+    const won = me.score > rival.score;
+    const { updated } = grantDuelBadges(profileRef.current, won);
+    setProfile(updated);
+    profileRef.current = updated;
+  }, [activeRoom]);
 
   useEffect(() => {
     profileRef.current = profile;
@@ -305,22 +490,38 @@ export default function MascotArcade({
     };
   }, [profile.school]);
 
-  // Auto-pause if a Live Incoming Result or 5th-to-1st Reveal arrives
+  // Auto-pause Solo runs if a Live Incoming Result or 5th-to-1st Reveal arrives
   useEffect(() => {
-    if (pauseSignal && statusRef.current === "playing") {
+    if (pauseSignal && statusRef.current === "playing" && !duelPlayingRef.current) {
       setStatus("paused");
     }
   }, [pauseSignal]);
 
   const finishRun = useCallback(() => {
     const e = engRef.current;
-    playArcadeSfx(e.score >= 150 ? "win" : "hit", sfxRef.current);
+    const finalScore = Math.floor(e.score);
+    playArcadeSfx(finalScore >= 150 ? "win" : "hit", sfxRef.current);
     setStatus("gameover");
     statusRef.current = "gameover";
+
+    if (duelPlayingRef.current && activeCodeRef.current && playerIdRef.current) {
+      duelRequest<DuelRoomResponse>({
+        action: "finish",
+        code: activeCodeRef.current,
+        playerId: playerIdRef.current,
+        score: finalScore,
+        combo: e.maxCombo,
+      })
+        .then((res) => {
+          if (res.room) setActiveRoom(res.room);
+        })
+        .catch(() => {});
+    }
+
     const { updated, summary: runSum } = evaluateRun(profileRef.current, {
       game: gameRef.current,
       school: profileRef.current.school,
-      score: Math.floor(e.score),
+      score: finalScore,
       golds: e.golds,
       silvers: e.silvers,
       bronzes: e.bronzes,
@@ -339,6 +540,21 @@ export default function MascotArcade({
     playArcadeSfx(m.pairs >= 8 ? "win" : "hit", sfxRef.current);
     setStatus("gameover");
     statusRef.current = "gameover";
+
+    if (duelPlayingRef.current && activeCodeRef.current && playerIdRef.current) {
+      duelRequest<DuelRoomResponse>({
+        action: "finish",
+        code: activeCodeRef.current,
+        playerId: playerIdRef.current,
+        score: totalScore,
+        combo: m.maxCombo,
+      })
+        .then((res) => {
+          if (res.room) setActiveRoom(res.room);
+        })
+        .catch(() => {});
+    }
+
     const { updated, summary: runSum } = evaluateRun(profileRef.current, {
       game: "match",
       school: profileRef.current.school,
@@ -356,51 +572,115 @@ export default function MascotArcade({
     setShareMsg(null);
   }, []);
 
-  const startGame = useCallback(() => {
-    countdownTimersRef.current.forEach((t) => window.clearTimeout(t));
-    countdownTimersRef.current = [];
-    setPickerOpen(false);
-    setMilestone(null);
-    const cur = gameRef.current;
+  const launchRound = useCallback(
+    (opts?: { duelSeed?: number; durationSec?: number; targetGame?: ArcadeGameId }) => {
+      countdownTimersRef.current.forEach((t) => window.clearTimeout(t));
+      countdownTimersRef.current = [];
+      setPickerOpen(false);
+      setMilestone(null);
+      const cur = opts?.targetGame ?? gameRef.current;
+      gameRef.current = cur;
+      const isDuelRound = typeof opts?.duelSeed === "number";
+      rngRef.current = isDuelRound ? createSeededRng(opts!.duelSeed!) : Math.random;
 
-    const beginCountdown = (onGo: () => void) => {
-      setStatus("countdown");
-      statusRef.current = "countdown";
-      setCountdownText("3");
-      playArcadeSfx("count", sfxRef.current);
-      const t1 = window.setTimeout(() => {
-        setCountdownText("2");
+      const beginCountdown = (onGo: () => void) => {
+        setStatus("countdown");
+        statusRef.current = "countdown";
+        setCountdownText(isDuelRound ? "DUEL 3" : "3");
         playArcadeSfx("count", sfxRef.current);
-      }, 360);
-      const t2 = window.setTimeout(() => {
-        setCountdownText("1");
-        playArcadeSfx("count", sfxRef.current);
-      }, 720);
-      const t3 = window.setTimeout(() => {
-        setCountdownText("GO!");
-        playArcadeSfx("go", sfxRef.current);
-        triggerHaptic("tap");
-        onGo();
-      }, 1080);
-      const t4 = window.setTimeout(() => setCountdownText(null), 1440);
-      countdownTimersRef.current = [t1, t2, t3, t4];
-    };
+        const t1 = window.setTimeout(() => {
+          setCountdownText("2");
+          playArcadeSfx("count", sfxRef.current);
+        }, 360);
+        const t2 = window.setTimeout(() => {
+          setCountdownText("1");
+          playArcadeSfx("count", sfxRef.current);
+        }, 720);
+        const t3 = window.setTimeout(() => {
+          setCountdownText(isDuelRound ? "DUEL!" : "GO!");
+          playArcadeSfx("go", sfxRef.current);
+          triggerHaptic("tap");
+          onGo();
+        }, 1080);
+        const t4 = window.setTimeout(() => setCountdownText(null), 1440);
+        countdownTimersRef.current = [t1, t2, t3, t4];
+      };
 
-    if (cur === "match") {
-      const deck = buildMatchDeck(profileRef.current.school);
-      setMatchCards(deck);
-      setMatchLock(false);
-      setPeekUsed(false);
-      setPeeking(false);
-      matchFirstRef.current = null;
-      matchStateRef.current = {
+      if (cur === "match") {
+        const matchTime = opts?.durationSec ?? 60;
+        const deck = buildMatchDeck(profileRef.current.school, rngRef.current, isDuelRound);
+        setMatchCards(deck);
+        setMatchLock(false);
+        setPeekUsed(false);
+        setPeeking(false);
+        matchFirstRef.current = null;
+        matchStateRef.current = {
+          score: 0,
+          pairs: 0,
+          combo: 0,
+          maxCombo: 0,
+          timeLeft: matchTime,
+          clutch: false,
+        };
+        setSummary(null);
+        setShareMsg(null);
+        setHud({
+          score: 0,
+          combo: 0,
+          fever: 0,
+          shield: false,
+          magnet: 0,
+          timeLeft: matchTime,
+          lives: 3,
+        });
+        beginCountdown(() => {
+          setStatus("playing");
+          statusRef.current = "playing";
+        });
+        return;
+      }
+
+      const isDash = cur === "dash";
+      const isBeat = cur === "beat";
+      const startDuration = opts?.durationSec ?? (isBeat ? 45 : 60);
+      engRef.current = {
         score: 0,
-        pairs: 0,
+        golds: 0,
+        silvers: 0,
+        bronzes: 0,
         combo: 0,
         maxCombo: 0,
-        timeLeft: 60,
+        feverTimer: 0,
+        shieldActive: false,
+        magnetTimer: 0,
         clutch: false,
+        timeLeft: startDuration,
+        lives: 3,
+        speed: 255,
+        elapsed: 0,
+        spawnTimer: isBeat ? 0.55 : 0.9,
+        itemTimer: 0.45,
+        invulnTimer: 0,
+        px: isDash ? 104 : CANVAS_W / 2 - 30,
+        py: GROUND_Y - 58,
+        vy: 0,
+        jumps: 0,
+        targetX: CANVAS_W / 2,
+        squash: 1,
+        obstacles: [],
+        items: [],
+        notes: [],
+        nextNoteId: 1,
+        lanePulse: [0, 0, 0],
+        floats: [],
+        particles: [],
+        rings: [],
+        shakeTimer: 0,
+        flashTimer: 0,
+        flashColor: "#ef4444",
+        bgOffset: 0,
       };
+      setThumbPct(50);
       setSummary(null);
       setShareMsg(null);
       setHud({
@@ -409,77 +689,39 @@ export default function MascotArcade({
         fever: 0,
         shield: false,
         magnet: 0,
-        timeLeft: 60,
+        timeLeft: startDuration,
         lives: 3,
       });
       beginCountdown(() => {
         setStatus("playing");
         statusRef.current = "playing";
       });
-      return;
-    }
+    },
+    [],
+  );
 
-    const isDash = cur === "dash";
-    const isBeat = cur === "beat";
-    const startDuration = isBeat ? 45 : 60;
-    engRef.current = {
-      score: 0,
-      golds: 0,
-      silvers: 0,
-      bronzes: 0,
-      combo: 0,
-      maxCombo: 0,
-      feverTimer: 0,
-      shieldActive: false,
-      magnetTimer: 0,
-      clutch: false,
-      timeLeft: startDuration,
-      lives: 3,
-      speed: 255,
-      elapsed: 0,
-      spawnTimer: isBeat ? 0.55 : 0.9,
-      itemTimer: 0.45,
-      invulnTimer: 0,
-      px: isDash ? 104 : CANVAS_W / 2 - 30,
-      py: GROUND_Y - 58,
-      vy: 0,
-      jumps: 0,
-      targetX: CANVAS_W / 2,
-      squash: 1,
-      obstacles: [],
-      items: [],
-      notes: [],
-      nextNoteId: 1,
-      lanePulse: [0, 0, 0],
-      floats: [],
-      particles: [],
-      rings: [],
-      shakeTimer: 0,
-      flashTimer: 0,
-      flashColor: "#ef4444",
-      bgOffset: 0,
-    };
-    setThumbPct(50);
-    setSummary(null);
-    setShareMsg(null);
-    setHud({
-      score: 0,
-      combo: 0,
-      fever: 0,
-      shield: false,
-      magnet: 0,
-      timeLeft: startDuration,
-      lives: 3,
+  const startGame = useCallback(() => launchRound(), [launchRound]);
+
+  // Auto-launch synced 1v1 duel when both players ready up
+  useEffect(() => {
+    if (arcadeMode !== "duel" || !activeRoom || activeRoom.status !== "playing") return;
+    const startKey = `${activeRoom.code}:${activeRoom.startsAt ?? activeRoom.seed}`;
+    if (duelStartedRef.current === startKey) return;
+    duelStartedRef.current = startKey;
+    duelBadgedRef.current = null;
+    duelPlayingRef.current = true;
+    setGame(activeRoom.game);
+    gameRef.current = activeRoom.game;
+    launchRound({
+      duelSeed: activeRoom.seed,
+      durationSec: activeRoom.durationSec,
+      targetGame: activeRoom.game,
     });
-    beginCountdown(() => {
-      setStatus("playing");
-      statusRef.current = "playing";
-    });
-  }, []);
+  }, [arcadeMode, activeRoom, launchRound]);
 
   const triggerJump = useCallback(() => {
     if (statusRef.current === "ready" || statusRef.current === "gameover") {
-      startGame();
+      if (arcadeModeRef.current === "solo") startGame();
       return;
     }
     if (statusRef.current === "paused") {
@@ -508,7 +750,7 @@ export default function MascotArcade({
   // Stage Beat lane hit handler
   const hitBeatLane = useCallback((lane: 0 | 1 | 2) => {
     if (statusRef.current === "ready" || statusRef.current === "gameover") {
-      startGame();
+      if (arcadeModeRef.current === "solo") startGame();
       return;
     }
     if (statusRef.current !== "playing" || gameRef.current !== "beat") return;
@@ -729,7 +971,9 @@ export default function MascotArcade({
       const lane: 0 | 1 | 2 = ratio < 0.36 ? 0 : ratio > 0.64 ? 2 : 1;
       hitBeatLane(lane);
     } else if (game === "catch") {
-      if (status !== "playing") startGame();
+      if (status !== "playing") {
+        if (arcadeModeRef.current === "solo") startGame();
+      }
       setCatchXFromElement(ev.currentTarget, ev.clientX);
     }
   };
@@ -741,7 +985,9 @@ export default function MascotArcade({
 
   const handleThumbSlide = (ev: React.PointerEvent<HTMLDivElement>) => {
     if (game !== "catch") return;
-    if (statusRef.current !== "playing") startGame();
+    if (statusRef.current !== "playing") {
+      if (arcadeModeRef.current === "solo") startGame();
+    }
     setCatchXFromElement(ev.currentTarget, ev.clientX);
   };
 
@@ -870,6 +1116,11 @@ export default function MascotArcade({
         }
 
         if (curGame === "dash") {
+          const rnd = rngRef.current;
+          if (duelPlayingRef.current) {
+            e.timeLeft = Math.max(0, e.timeLeft - dt);
+            if (e.timeLeft <= 0) finishRun();
+          }
           e.speed = Math.min(475, 255 + e.elapsed * 5.2);
           e.bgOffset = (e.bgOffset + e.speed * dt) % 80;
           e.score += dt * (e.feverTimer > 0 ? 12 : 6);
@@ -885,7 +1136,7 @@ export default function MascotArcade({
 
           e.spawnTimer -= dt;
           if (e.spawnTimer <= 0) {
-            const kind = Math.random() > 0.45 ? "speaker" : "hurdle";
+            const kind = rnd() > 0.45 ? "speaker" : "hurdle";
             e.obstacles.push({
               x: CANVAS_W + 30,
               w: kind === "speaker" ? 30 : 24,
@@ -893,12 +1144,12 @@ export default function MascotArcade({
               kind,
             });
             const baseGap = Math.max(0.88, 1.55 - e.elapsed * 0.012);
-            e.spawnTimer = baseGap + Math.random() * 0.55;
+            e.spawnTimer = baseGap + rnd() * 0.55;
           }
 
           e.itemTimer -= dt;
           if (e.itemTimer <= 0) {
-            const roll = Math.random();
+            const roll = rnd();
             const kind: Collectible["kind"] =
               roll < 0.07 && !e.shieldActive
                 ? "shield"
@@ -911,12 +1162,12 @@ export default function MascotArcade({
                       : "bronze";
             e.items.push({
               x: CANVAS_W + 24,
-              y: GROUND_Y - 52 - Math.random() * 128,
+              y: GROUND_Y - 52 - rnd() * 128,
               vy: 0,
               r: kind === "torch" || kind === "shield" ? 15 : 13,
               kind,
             });
-            e.itemTimer = 0.54 + Math.random() * 0.48;
+            e.itemTimer = 0.54 + rnd() * 0.48;
           }
 
           const pLeft = e.px + 14;
@@ -1022,6 +1273,7 @@ export default function MascotArcade({
             }
           }
         } else if (curGame === "catch") {
+          const rnd = rngRef.current;
           e.timeLeft = Math.max(0, e.timeLeft - dt);
           if (e.timeLeft <= 0) finishRun();
           const desiredLeft = e.targetX - 31;
@@ -1030,7 +1282,7 @@ export default function MascotArcade({
 
           e.itemTimer -= dt;
           if (e.itemTimer <= 0) {
-            const roll = Math.random();
+            const roll = rnd();
             const kind: Collectible["kind"] =
               roll < 0.15
                 ? "whistle"
@@ -1048,9 +1300,9 @@ export default function MascotArcade({
                             ? "silver"
                             : "bronze";
             e.items.push({
-              x: 34 + Math.random() * (CANVAS_W - 68),
+              x: 34 + rnd() * (CANVAS_W - 68),
               y: -20,
-              vy: 175 + Math.random() * 120 + (60 - e.timeLeft) * 2.2,
+              vy: 175 + rnd() * 120 + (60 - e.timeLeft) * 2.2,
               r: kind === "whistle" ? 15 : 14,
               kind,
             });
@@ -1161,17 +1413,18 @@ export default function MascotArcade({
           }
         } else if (curGame === "beat") {
           // Stage Beat 45s rhythm simulation
+          const rnd = rngRef.current;
           e.timeLeft = Math.max(0, e.timeLeft - dt);
           if (e.timeLeft <= 0) finishRun();
 
           e.spawnTimer -= dt;
           if (e.spawnTimer <= 0) {
-            const lane = Math.floor(Math.random() * 3) as 0 | 1 | 2;
+            const lane = Math.floor(rnd() * 3) as 0 | 1 | 2;
             e.notes.push({
               id: e.nextNoteId++,
               lane,
               y: -18,
-              star: Math.random() < 0.2,
+              star: rnd() < 0.2,
             });
             const pace = Math.max(0.32, 0.62 - (45 - e.timeLeft) * 0.006);
             e.spawnTimer = pace;
@@ -1575,12 +1828,156 @@ export default function MascotArcade({
     }
   };
 
+  // --- 1v1 Duel Action Handlers ---
+  const runDuelAction = async (payload: Record<string, unknown>, onSuccess?: (room: DuelRoom) => void) => {
+    setDuelLoading(true);
+    setDuelError(null);
+    try {
+      const res = await duelRequest<DuelRoomResponse>(payload);
+      if (res.room) {
+        setActiveCode(res.room.code);
+        setActiveRoom(res.room);
+        onSuccess?.(res.room);
+      }
+    } catch (err) {
+      setDuelError(err instanceof Error ? err.message : "1v1 action failed.");
+    } finally {
+      setDuelLoading(false);
+    }
+  };
+
+  const handleDuelCreate = (g: ArcadeGameId) => {
+    duelStartedRef.current = null;
+    void runDuelAction({
+      action: "create",
+      playerId,
+      name: profile.playerName.trim() || "CAASUC Player",
+      school: profile.school,
+      game: g,
+    });
+  };
+
+  const handleDuelJoin = (code: string) => {
+    duelStartedRef.current = null;
+    void runDuelAction({
+      action: "join",
+      code,
+      playerId,
+      name: profile.playerName.trim() || "CAASUC Player",
+      school: profile.school,
+    });
+  };
+
+  const handleDuelQuickMatch = (g: ArcadeGameId) => {
+    duelStartedRef.current = null;
+    void runDuelAction({
+      action: "quickMatch",
+      playerId,
+      name: profile.playerName.trim() || "CAASUC Player",
+      school: profile.school,
+      game: g,
+    });
+  };
+
+  const handleDuelArrange = (codeA: string, codeB: string, g: ArcadeGameId) => {
+    duelStartedRef.current = null;
+    void runDuelAction(
+      {
+        action: "arrange",
+        codeA,
+        codeB,
+        game: g,
+      },
+      () => void fetchLounge(),
+    );
+  };
+
+  const handleDuelSetGame = (g: ArcadeGameId) => {
+    if (!activeCode) return;
+    void runDuelAction({
+      action: "setGame",
+      code: activeCode,
+      playerId,
+      game: g,
+    });
+  };
+
+  const handleDuelToggleReady = (ready: boolean) => {
+    if (!activeCode) return;
+    duelStartedRef.current = null;
+    void runDuelAction({
+      action: "ready",
+      code: activeCode,
+      playerId,
+      ready,
+    });
+  };
+
+  const handleDuelRematch = () => {
+    if (!activeCode) return;
+    duelStartedRef.current = null;
+    void runDuelAction({
+      action: "rematch",
+      code: activeCode,
+      playerId,
+    });
+  };
+
+  const handleDuelLeave = async () => {
+    const code = activeCode;
+    setActiveCode(null);
+    setActiveRoom(null);
+    setDuelError(null);
+    duelStartedRef.current = null;
+    setStatus("ready");
+    statusRef.current = "ready";
+    if (code && playerId) {
+      await duelRequest<{ ok: true }>({ action: "leave", code, playerId }).catch(() => {});
+      void fetchLounge();
+    }
+  };
+
+  const handleSwitchMode = (nextMode: "solo" | "duel") => {
+    if (nextMode === arcadeMode) return;
+    if (nextMode === "solo") {
+      countdownTimersRef.current.forEach((t) => window.clearTimeout(t));
+      setCountdownText(null);
+      rngRef.current = Math.random;
+      duelPlayingRef.current = false;
+      setStatus("ready");
+      statusRef.current = "ready";
+    }
+    setArcadeMode(nextMode);
+  };
+
   const tier = summary ? getRankTier(summary.score) : null;
+  const isDuelMode = arcadeMode === "duel";
+  const isDuelPlayingStage = isDuelMode && activeRoom?.status === "playing";
+  const duelMySlot = activeRoom
+    ? activeRoom.p1.id === playerId
+      ? activeRoom.p1
+      : activeRoom.p2
+    : null;
+  const duelRivalSlot = activeRoom
+    ? activeRoom.p1.id === playerId
+      ? activeRoom.p2
+      : activeRoom.p1
+    : null;
+  const duelWaitingForRivalFinish =
+    isDuelPlayingStage && (Boolean(duelMySlot?.done) || status === "gameover");
+  const duelDelta =
+    duelMySlot && duelRivalSlot
+      ? Math.max(hud.score, duelMySlot.score) - duelRivalSlot.score
+      : 0;
   const badgePct = hydrated
     ? Math.round((profile.badges.length / ARCADE_BADGES.length) * 100)
     : 0;
   const accent = SUC_COLORS[profile.school] ?? "#f59e0b";
-  const maxTime = game === "beat" ? 45 : 60;
+  const maxTime = isDuelPlayingStage
+    ? activeRoom?.durationSec ?? 45
+    : game === "beat"
+      ? 45
+      : 60;
   const maxBest = hydrated
     ? Math.max(
         profile.bestScores.dash,
@@ -1658,30 +2055,55 @@ export default function MascotArcade({
 
   return (
     <div className="arcade-shell">
-      {/* 1. Compact Single-Row 4-Game Selector Strip */}
-      <nav className="arcade-game-strip" role="tablist" aria-label="Choose mini-game">
-        {(
-          [
-            ["dash", "Runner", "Medal Dash", profile.bestScores.dash],
-            ["catch", "Catcher", "Trophy Catch", profile.bestScores.catch],
-            ["match", "Memory", "Mascot Match", profile.bestScores.match],
-            ["beat", "Rhythm", "Stage Beat", profile.bestScores.beat],
-          ] as [ArcadeGameId, string, string, number][]
-        ).map(([id, tag, label, best]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={game === id}
-            className={"arcade-seg-btn" + (game === id ? " active" : "")}
-            onClick={() => handleSwitchGame(id)}
-          >
-            <em className="arcade-seg-tag">{tag}</em>
-            <strong>{label}</strong>
-            <span>Best {hydrated ? best : 0}</span>
-          </button>
-        ))}
-      </nav>
+      {/* 0. Solo vs 1v1 Online Mode Switch */}
+      <div className="arcade-mode-switch" role="tablist" aria-label="Arcade mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={arcadeMode === "solo"}
+          className={"arcade-mode-pill" + (arcadeMode === "solo" ? " active" : "")}
+          onClick={() => handleSwitchMode("solo")}
+        >
+          <span>Solo Arcade</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={arcadeMode === "duel"}
+          className={"arcade-mode-pill" + (arcadeMode === "duel" ? " active" : "")}
+          onClick={() => handleSwitchMode("duel")}
+        >
+          <span>1v1 Online Duel</span>
+          {lounge.length > 0 && <em className="arcade-mode-count">{lounge.length}</em>}
+        </button>
+      </div>
+
+      {/* 1. Compact Single-Row 4-Game Selector Strip (Solo or Duel pre-room) */}
+      {(!isDuelMode || !activeRoom) && (
+        <nav className="arcade-game-strip" role="tablist" aria-label="Choose mini-game">
+          {(
+            [
+              ["dash", "Runner", "Medal Dash", profile.bestScores.dash],
+              ["catch", "Catcher", "Trophy Catch", profile.bestScores.catch],
+              ["match", "Memory", "Mascot Match", profile.bestScores.match],
+              ["beat", "Rhythm", "Stage Beat", profile.bestScores.beat],
+            ] as [ArcadeGameId, string, string, number][]
+          ).map(([id, tag, label, best]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={game === id}
+              className={"arcade-seg-btn" + (game === id ? " active" : "")}
+              onClick={() => handleSwitchGame(id)}
+            >
+              <em className="arcade-seg-tag">{tag}</em>
+              <strong>{label}</strong>
+              <span>Best {hydrated ? best : 0}</span>
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* 2. Mobile-First Arcade Cabinet + Desktop 2-Column Bento */}
       <div className="arcade-bento">
@@ -1744,57 +2166,136 @@ export default function MascotArcade({
               </div>
             )}
 
-            {/* Compact Live Score & Status HUD */}
-            <div className="arcade-hud">
-              <div className="arcade-hud-item">
-                <span>SCORE</span>
-                <strong>{hud.score}</strong>
-              </div>
-              <div className="arcade-hud-item">
-                <span>COMBO</span>
-                <strong className={hud.combo >= 5 ? "hot" : ""}>{hud.combo}×</strong>
-              </div>
-              {(game === "catch" || game === "match" || game === "beat") && (
-                <div className="arcade-hud-item">
-                  <span>TIME</span>
-                  <strong className={hud.timeLeft <= 10 ? "warn" : ""}>{hud.timeLeft}s</strong>
-                </div>
-              )}
-              {game === "catch" && (
-                <div className="arcade-hud-item">
-                  <span>LIVES</span>
-                  <strong className="lives">{"♥".repeat(Math.max(0, hud.lives))}</strong>
-                </div>
-              )}
-              {game === "match" && (
-                <div className="arcade-hud-item">
-                  <span>PAIRS</span>
-                  <strong>{matchCards.filter((c) => c.matched).length / 2}/8</strong>
-                </div>
-              )}
-              {hud.shield && <div className="arcade-power-pill shield">SHIELD</div>}
-              {hud.magnet > 0 && (
-                <div className="arcade-power-pill magnet">MAGNET {hud.magnet}s</div>
-              )}
-              {hud.fever > 0 && <div className="arcade-fever-pill">2× FEVER {hud.fever}s</div>}
-              <div className="arcade-hud-right">
-                <div className="arcade-hud-item right">
-                  <span>BEST</span>
-                  <strong>{hydrated ? profile.bestScores[game] : 0}</strong>
-                </div>
-              </div>
-            </div>
+            {isDuelMode && !isDuelPlayingStage ? (
+              <DuelLobby
+                playerId={playerId}
+                playerName={profile.playerName}
+                school={profile.school}
+                preferredGame={game}
+                room={activeRoom}
+                lounge={lounge}
+                leaderboard={duelLeaderboard}
+                standings={standings}
+                loading={duelLoading}
+                error={duelError}
+                onCreate={handleDuelCreate}
+                onJoin={handleDuelJoin}
+                onQuickMatch={handleDuelQuickMatch}
+                onArrange={handleDuelArrange}
+                onSetGame={handleDuelSetGame}
+                onToggleReady={handleDuelToggleReady}
+                onRematch={handleDuelRematch}
+                onLeave={handleDuelLeave}
+                onRefreshLounge={() => void fetchLounge()}
+              />
+            ) : (
+              <>
+                {isDuelPlayingStage && duelMySlot && duelRivalSlot && (
+                  <div className="duel-live-bar" role="status" aria-live="polite">
+                    <div className="duel-live-side">
+                      <span className="dls-school" style={{ color: SUC_COLORS[duelMySlot.school] }}>
+                        YOU ({duelMySlot.school})
+                      </span>
+                      <strong>{Math.max(hud.score, duelMySlot.score)}</strong>
+                    </div>
 
-            {(game === "catch" || game === "match" || game === "beat") && (
-              <div className="arcade-timer-bar" aria-hidden="true">
-                <div
-                  className={"arcade-timer-fill" + (hud.timeLeft <= 10 ? " low" : "")}
-                  style={{
-                    width: `${Math.max(0, Math.min(100, (hud.timeLeft / maxTime) * 100))}%`,
-                  }}
-                />
-              </div>
-            )}
+                    <div
+                      className={
+                        "duel-delta-pill " +
+                        (duelDelta > 0 ? "ahead" : duelDelta < 0 ? "behind" : "tied")
+                      }
+                    >
+                      {duelDelta > 0
+                        ? `+${duelDelta} AHEAD`
+                        : duelDelta < 0
+                          ? `${duelDelta} BEHIND`
+                          : "TIED"}
+                    </div>
+
+                    <div className="duel-live-side right">
+                      <span
+                        className="dls-school"
+                        style={{ color: SUC_COLORS[duelRivalSlot.school] }}
+                      >
+                        {duelRivalSlot.school} {duelRivalSlot.done ? "· LOCKED" : ""}
+                      </span>
+                      <strong>{duelRivalSlot.score}</strong>
+                    </div>
+                  </div>
+                )}
+
+                {duelWaitingForRivalFinish && duelMySlot && duelRivalSlot ? (
+                  <div className="duel-locked-panel">
+                    <span className="dlp-tag">SCORE LOCKED</span>
+                    <strong>{Math.max(hud.score, duelMySlot.score)} PTS</strong>
+                    <p>
+                      Waiting for <b>{duelRivalSlot.name}</b> ({duelRivalSlot.school}:{" "}
+                      {duelRivalSlot.score} pts) to finish their 45s blitz...
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Compact Live Score & Status HUD */}
+                    <div className="arcade-hud">
+                      <div className="arcade-hud-item">
+                        <span>SCORE</span>
+                        <strong>{hud.score}</strong>
+                      </div>
+                      <div className="arcade-hud-item">
+                        <span>COMBO</span>
+                        <strong className={hud.combo >= 5 ? "hot" : ""}>{hud.combo}×</strong>
+                      </div>
+                      {(isDuelPlayingStage ||
+                        game === "catch" ||
+                        game === "match" ||
+                        game === "beat") && (
+                        <div className="arcade-hud-item">
+                          <span>TIME</span>
+                          <strong className={hud.timeLeft <= 10 ? "warn" : ""}>
+                            {hud.timeLeft}s
+                          </strong>
+                        </div>
+                      )}
+                      {game === "catch" && (
+                        <div className="arcade-hud-item">
+                          <span>LIVES</span>
+                          <strong className="lives">{"♥".repeat(Math.max(0, hud.lives))}</strong>
+                        </div>
+                      )}
+                      {game === "match" && (
+                        <div className="arcade-hud-item">
+                          <span>PAIRS</span>
+                          <strong>{matchCards.filter((c) => c.matched).length / 2}/8</strong>
+                        </div>
+                      )}
+                      {hud.shield && <div className="arcade-power-pill shield">SHIELD</div>}
+                      {hud.magnet > 0 && (
+                        <div className="arcade-power-pill magnet">MAGNET {hud.magnet}s</div>
+                      )}
+                      {hud.fever > 0 && (
+                        <div className="arcade-fever-pill">2× FEVER {hud.fever}s</div>
+                      )}
+                      <div className="arcade-hud-right">
+                        <div className="arcade-hud-item right">
+                          <span>BEST</span>
+                          <strong>{hydrated ? profile.bestScores[game] : 0}</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    {(isDuelPlayingStage ||
+                      game === "catch" ||
+                      game === "match" ||
+                      game === "beat") && (
+                      <div className="arcade-timer-bar" aria-hidden="true">
+                        <div
+                          className={"arcade-timer-fill" + (hud.timeLeft <= 10 ? " low" : "")}
+                          style={{
+                            width: `${Math.max(0, Math.min(100, (hud.timeLeft / maxTime) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                    )}
 
             {/* Playable Stage (collapses cleanly when Post-Game Share Card takes focus) */}
             {status !== "gameover" && (
@@ -2021,8 +2522,8 @@ export default function MascotArcade({
               </div>
             )}
 
-            {/* Post-Game Focus Stage: Trading Card + Confetti replaces canvas smoothly */}
-            {status === "gameover" && summary && tier && (
+            {/* Post-Game Focus Stage: Solo Trading Card + Confetti */}
+            {!isDuelMode && status === "gameover" && summary && tier && (
               <div className="arcade-result-wrap">
                 {(summary.isNewBest || summary.newBadges.length > 0 || summary.score >= 150) && (
                   <div className="arcade-confetti" aria-hidden="true">
@@ -2176,6 +2677,10 @@ export default function MascotArcade({
                   );
                 })()}
               </div>
+            )}
+                  </>
+                )}
+              </>
             )}
           </section>
         </div>
