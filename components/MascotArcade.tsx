@@ -1468,8 +1468,8 @@ export default function MascotArcade({
                     <MascotSprite
                       code={code}
                       size={36}
-                      mode={active ? "celebrate" : "idle"}
-                      showFx={active}
+                      mode="idle"
+                      showFx={false}
                     />
                     <span className="arcade-char-code">{code}</span>
                   </button>

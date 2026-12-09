@@ -209,9 +209,9 @@ export default function StandingsTable({
                       <span className="row-mascot-wrap">
                         <MascotSprite
                           code={r.school}
-                          size={compact ? 28 : 34}
-                          mode={r.position === 1 && r.points > 0 ? "celebrate" : "idle"}
-                          showFx={r.position <= 3 && r.points > 0}
+                          size={compact ? 28 : 32}
+                          mode="idle"
+                          showFx={false}
                         />
                       </span>
                     </div>
@@ -233,7 +233,7 @@ export default function StandingsTable({
                           <MascotSprite
                             code={r.school}
                             size={46}
-                            mode={r.position === 1 && r.points > 0 ? "celebrate" : "idle"}
+                            mode="idle"
                           />
                           <div>
                             <strong>

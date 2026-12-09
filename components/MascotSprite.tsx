@@ -4,11 +4,14 @@ import { useState } from "react";
 import { triggerHaptic } from "@/lib/webPlatform";
 
 /**
- * 32-bit retro RPG 24-frame (8 distinct hand-drawn action poses) Retina WebP
- * mascot sprites modeled directly on the 12 CAASUC III RCAF 2026 SUC character
- * illustrations (The Blaze). Served from /public/mascots/sheets24/{CODE}.webp
- * (960x640, 6x4 grid of 160x160 zero-ghosting frames) with GPU steps(6)xsteps(4)
- * playback and interactive Tap-to-Cheer micro-interaction.
+ * 32-bit retro RPG mascot sprites modeled on the 12 CAASUC III RCAF 2026 SUC
+ * character illustrations (The Blaze).
+ *
+ * - Default ("idle"): Lightweight crisp 160x160 portrait (/mascots/{CODE}.png)
+ *   with a gentle, calm breathing float so tables and cards stay effortless to read.
+ * - Active ("sprint" | "celebrate" | Tap-to-Cheer): Full 30-frame (8-pose, 960x800
+ *   Retina WebP) animation sheet (/mascots/sheets30/{CODE}.webp) for Champion
+ *   Reveals, Race Replay playback, Fan Arcade, and interactive Tap-to-Cheer.
  */
 
 export const MASCOT_MONIKER: Record<string, string> = {
@@ -66,14 +69,16 @@ export default function MascotSprite({
   const resolvedMode: MascotMode = cheering
     ? "celebrate"
     : (mode ?? (hopping ? "sprint" : "idle"));
+  const isAnimatedAction = resolvedMode !== "idle";
   const auraColor = MASCOT_AURA[upper] ?? "#facc15";
-  const showSparks = showFx && (size >= 34 || cheering);
+  const showSparks = showFx && isAnimatedAction && size >= 34;
 
   const handleCheer = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (cheering) return;
     setCheering(true);
     triggerHaptic("tap");
-    window.setTimeout(() => setCheering(false), 700);
+    window.setTimeout(() => setCheering(false), 1500);
   };
 
   return (
@@ -85,6 +90,7 @@ export default function MascotSprite({
       }
       data-mascot={upper}
       onClick={handleCheer}
+      title={`Tap to cheer for ${upper} ${moniker}`}
       style={
         {
           width: size,
@@ -101,20 +107,34 @@ export default function MascotSprite({
           <span className="mascot-spark mascot-spark-b" aria-hidden="true" />
         </>
       )}
-      <span
-        role="img"
-        aria-label={`${upper} ${moniker} animated mascot`}
-        className={
-          `pixel-sheet pixel-sprite sheet-${resolvedMode}` +
-          (resolvedMode === "sprint" ? " hopping" : "") +
-          (resolvedMode === "celebrate" ? " celebrating" : "")
-        }
-        style={{
-          width: size,
-          height: size,
-          backgroundImage: `url(/mascots/sheets30/${upper}.webp)`,
-        }}
-      />
+
+      {isAnimatedAction ? (
+        <span
+          role="img"
+          aria-label={`${upper} ${moniker} animated mascot`}
+          className={
+            `pixel-sheet pixel-sprite sheet-${resolvedMode}` +
+            (resolvedMode === "sprint" ? " hopping" : "") +
+            (resolvedMode === "celebrate" ? " celebrating" : "")
+          }
+          style={{
+            width: size,
+            height: size,
+            backgroundImage: `url(/mascots/sheets30/${upper}.webp)`,
+          }}
+        />
+      ) : (
+        <img
+          src={`/mascots/${upper}.png`}
+          alt={`${upper} ${moniker} mascot`}
+          width={size}
+          height={size}
+          decoding="async"
+          draggable={false}
+          className="pixel-sprite sprite-calm"
+          style={{ width: size, height: size }}
+        />
+      )}
     </span>
   );
 }

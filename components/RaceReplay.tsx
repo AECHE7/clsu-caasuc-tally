@@ -193,7 +193,7 @@ export default function RaceReplay({
               <MascotSprite
                 code={row.school}
                 size={34}
-                mode={playing ? "sprint" : isLead ? "celebrate" : "idle"}
+                mode={playing ? "sprint" : "idle"}
               />
               <span className="race-code">{row.school}</span>
               <div className="race-track">

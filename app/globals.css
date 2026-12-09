@@ -7385,3 +7385,23 @@ button.primary,
     animation-range: entry 0% cover 22%;
   }
 }
+
+
+/* ---------- Calm Minimal Idle Breathing (default on tables & cards) ---------- */
+@keyframes spriteCalmBreathe {
+  0%, 100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-1.8px) scaleY(1.02);
+  }
+}
+
+.sprite-calm {
+  animation: spriteCalmBreathe 3.2s ease-in-out infinite;
+}
+
+.mascot-stage.mode-idle .mascot-shadow {
+  animation: none;
+  opacity: 0.55;
+}
