@@ -7,9 +7,9 @@ test.describe("CAASUC 3 Public Scoreboard, Broadcast Display & Staff Portal", ()
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
 
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/", { waitUntil: "load" });
 
-    // Wait for standings table to populate
+    // Wait for standings table to populate (SSR renders immediately)
     const table = page.locator(".table-card table").first();
     await expect(table).toBeVisible();
     await expect(table.locator("tbody tr.rise-row").first()).toBeVisible();
@@ -20,14 +20,15 @@ test.describe("CAASUC 3 Public Scoreboard, Broadcast Display & Staff Portal", ()
     );
     expect(overviewOverflow).toBe(true);
 
-    // Switch to full Medal Table view (desktop "Medal Table" tab or mobile "Table" tab)
+    // Switch to full Medal Table view (hydration-safe retry on SSR pages)
     const tableTab = page.locator(
       'button:visible:has-text("Medal Table"), button:visible:has-text("Table")',
     );
-    await tableTab.first().click();
-
     const fullTable = page.locator(".table-card table").first();
-    await expect(fullTable.locator("tbody tr.rise-row")).toHaveCount(12);
+    await expect(async () => {
+      await tableTab.first().click();
+      await expect(fullTable.locator("tbody tr.rise-row")).toHaveCount(12, { timeout: 2000 });
+    }).toPass({ timeout: 12_000 });
 
     // Verify Pts column is fully inside viewport (protects mobile PTS clipping fix)
     const ptsTh = fullTable.locator("thead th", { hasText: /^Pts$/i }).first();

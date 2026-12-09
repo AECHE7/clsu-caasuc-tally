@@ -27,7 +27,8 @@ export async function GET(req: Request) {
           "Cache-Control": "public, max-age=90",
         };
 
-    if (req.headers.get("if-none-match") === snap.etag) {
+    const reqTag = req.headers.get("if-none-match")?.replace(/^W\//i, "").trim();
+    if (reqTag && reqTag === snap.etag) {
       return new Response(null, { status: 304, headers });
     }
 

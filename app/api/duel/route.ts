@@ -77,7 +77,8 @@ export async function GET(req: Request) {
         return Response.json({ ok: false, error: "Room not found." }, { status: 404, headers: NO_STORE });
       }
       const roomEtag = `"${room.updatedAt}|${room.status}|${room.p1.score}|${room.p2?.score ?? 0}|${room.p1.ready}|${room.p2?.ready ?? false}"`;
-      if (req.headers.get("if-none-match") === roomEtag) {
+      const reqTag = req.headers.get("if-none-match")?.replace(/^W\//i, "").trim();
+      if (reqTag && reqTag === roomEtag) {
         return new Response(null, {
           status: 304,
           headers: { ...NO_STORE, ETag: roomEtag },
