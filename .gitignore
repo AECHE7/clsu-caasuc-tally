@@ -15,3 +15,9 @@ public/CAASUC-3-Staff-Guide.pdf
 CAASUC-3-logos/
 CAASUC 3 RCAF 2026 — Brand & Tally Design System/
 CAASUC 3 Tally — Wireframes & Hi-Fi Screens.pdf
+
+# Playwright reports & caches
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
