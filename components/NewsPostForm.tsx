@@ -112,168 +112,181 @@ export default function NewsPostForm({ existingNews }: { existingNews: NewsItem[
   };
 
   return (
-    <section id="news-publisher" style={{ marginTop: 36 }}>
-      <div className="section-head">
-        <h2>Post News &amp; CLSU Collegian Updates</h2>
-        <a
-          href={COLLEGIAN_FB_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="icon-btn"
-        >
-          Open CLSU Collegian FB ↗
-        </a>
-      </div>
-      <p className="sub">
-        Spot an article or live coverage post on <strong>The CLSU Collegian</strong> Facebook page?
-        Paste the link and headline here to feature it in the scoreboard&apos;s News section.
-      </p>
+    <section id="news-publisher" className="encode-bento">
+      <div className="encode-col-main">
+        <form className="encode-card" onSubmit={handleSubmit}>
+          <div className="encode-head-row">
+            <div className="encode-step">Press &amp; Collegian Desk</div>
+            <a
+              href={COLLEGIAN_FB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mini-btn"
+            >
+              Open CLSU Collegian FB ↗
+            </a>
+          </div>
+          <p className="encode-news-sub">
+            Paste a coverage headline and Facebook link from <strong>The CLSU Collegian</strong> to
+            feature it in the scoreboard&apos;s News section.
+          </p>
 
-      <form className="encode-card" onSubmit={handleSubmit}>
-        <div className="encode-grid-2" style={{ marginBottom: 12 }}>
-          <label className="field" htmlFor="news-title">
-            <span>Article / Update Headline</span>
-            <input
-              id="news-title"
-              name="newsTitle"
-              type="text"
-              placeholder="e.g. CLSU Rondalla Dancers clinch 1st Place in Folk Dance"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </label>
-          <label className="field" htmlFor="news-source">
-            <span>Press Source</span>
-            <input
-              id="news-source"
-              name="newsSource"
-              type="text"
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-            />
-          </label>
-        </div>
-
-        <label className="field" htmlFor="news-summary" style={{ marginBottom: 12 }}>
-          <span>Short Summary / Excerpt (optional)</span>
-          <input
-            id="news-summary"
-            name="newsSummary"
-            type="text"
-            placeholder="1–2 sentence recap for spectators..."
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-          />
-        </label>
-
-        <div className="encode-grid-2" style={{ marginBottom: 12 }}>
-          <label className="field" htmlFor="news-url">
-            <span>Facebook Post / Article URL (optional)</span>
-            <input
-              id="news-url"
-              name="newsUrl"
-              type="text"
-              placeholder="https://www.facebook.com/CLSUCollegianOfficial/posts/..."
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          </label>
-          <label className="field" htmlFor="news-image-url">
-            <span>Direct Photo URL (optional)</span>
-            <input
-              id="news-image-url"
-              name="newsImageUrl"
-              type="text"
-              placeholder="https://...jpg (optional thumbnail)"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-            />
-          </label>
-        </div>
-
-        <div className="encode-submit-bar">
-          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
-            <label className="inline-check strong-check" htmlFor="news-published">
+          <div className="encode-grid-2" style={{ marginBottom: 12 }}>
+            <label className="field" htmlFor="news-title">
+              <span>Article / Update Headline</span>
               <input
-                id="news-published"
-                name="newsPublished"
-                type="checkbox"
-                checked={published}
-                onChange={(e) => setPublished(e.target.checked)}
+                id="news-title"
+                name="newsTitle"
+                type="text"
+                placeholder="e.g. CLSU Rondalla Dancers clinch 1st Place in Folk Dance"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
               />
-              <span>Publish immediately</span>
             </label>
+            <label className="field" htmlFor="news-source">
+              <span>Press Source</span>
+              <input
+                id="news-source"
+                name="newsSource"
+                type="text"
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <label className="field" htmlFor="news-summary" style={{ marginBottom: 12 }}>
+            <span>Short Summary / Excerpt (optional)</span>
             <input
-              id="news-posted-by"
-              name="newsPostedBy"
+              id="news-summary"
+              name="newsSummary"
               type="text"
-              placeholder="Posted by (initials)"
-              value={postedBy}
-              onChange={(e) => updatePostedBy(e.target.value)}
-              style={{ width: 160 }}
+              placeholder="1–2 sentence recap for spectators..."
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
             />
+          </label>
+
+          <div className="encode-grid-2" style={{ marginBottom: 12 }}>
+            <label className="field" htmlFor="news-url">
+              <span>Facebook Post / Article URL (optional)</span>
+              <input
+                id="news-url"
+                name="newsUrl"
+                type="text"
+                placeholder="https://www.facebook.com/CLSUCollegianOfficial/posts/..."
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            </label>
+            <label className="field" htmlFor="news-image-url">
+              <span>Direct Photo URL (optional)</span>
+              <input
+                id="news-image-url"
+                name="newsImageUrl"
+                type="text"
+                placeholder="https://...jpg (optional thumbnail)"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+              />
+            </label>
           </div>
-          <button type="submit" className="primary" disabled={sending}>
-            {sending ? "Posting…" : "Post News Update"}
-          </button>
-        </div>
-      </form>
 
-      {status && (
-        <div
-          className={"notice " + (status.kind === "ok" ? "ok-notice" : "err-notice")}
-          style={{ marginTop: 12 }}
-        >
-          <strong>{status.kind === "ok" ? "Posted:" : "Failed:"}</strong> {status.msg}
-        </div>
-      )}
+          <div className="encode-submit-bar">
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+              <label className="inline-check strong-check" htmlFor="news-published">
+                <input
+                  id="news-published"
+                  name="newsPublished"
+                  type="checkbox"
+                  checked={published}
+                  onChange={(e) => setPublished(e.target.checked)}
+                />
+                <span>Publish immediately</span>
+              </label>
+              <input
+                id="news-posted-by"
+                name="newsPostedBy"
+                type="text"
+                placeholder="Posted by (initials)"
+                value={postedBy}
+                onChange={(e) => updatePostedBy(e.target.value)}
+                style={{ width: 160 }}
+              />
+            </div>
+            <button type="submit" className="primary encode-submit-btn" disabled={sending}>
+              {sending ? "Posting…" : "Post News Update"}
+            </button>
+          </div>
 
-      {existingNews.length > 0 && (
-        <div className="encode-card" style={{ marginTop: 14 }}>
-          <div className="encode-step">Posted News Updates ({existingNews.length})</div>
-          <div className="existing-list">
-            {existingNews.map((n) => (
-              <div className="existing-row" key={`${n.rowNumber}-${n.title}`}>
-                <strong>{n.title}</strong>
-                <span className="muted">({n.source})</span>
-                <span className={"status-chip " + (n.published ? "live" : "draft")}>
-                  {n.published ? "Live" : "Draft"}
-                </span>
-                {n.rowNumber && (
-                  <div className="existing-actions">
-                    <button
-                      type="button"
-                      className="mini-btn"
-                      disabled={busyRow === n.rowNumber}
-                      onClick={() => handleAction("setNewsPublished", n.rowNumber!, !n.published)}
-                    >
-                      {n.published ? "Unpublish" : "Publish"}
-                    </button>
-                    <button
-                      type="button"
-                      className={
-                        "mini-btn " +
-                        (confirmRow === n.rowNumber ? "confirm-danger" : "danger")
-                      }
-                      disabled={busyRow === n.rowNumber}
-                      onClick={() => {
-                        if (confirmRow === n.rowNumber) {
-                          setConfirmRow(null);
-                          void handleAction("retractNews", n.rowNumber!);
-                        } else {
-                          setConfirmRow(n.rowNumber!);
+          {status && (
+            <div
+              className={"notice " + (status.kind === "ok" ? "ok-notice" : "err-notice")}
+              style={{ marginTop: 12, marginBottom: 0 }}
+            >
+              <strong>{status.kind === "ok" ? "Posted:" : "Failed:"}</strong> {status.msg}
+            </div>
+          )}
+        </form>
+      </div>
+
+      <aside className="encode-col-rail" aria-label="Posted news updates">
+        <div className="encode-card encode-rail-card">
+          <div className="encode-rail-head">
+            <div className="encode-step" style={{ marginBottom: 0 }}>
+              Posted News Updates ({existingNews.length})
+            </div>
+          </div>
+
+          {existingNews.length === 0 ? (
+            <p className="encode-empty-state">
+              No press updates posted yet. Add the first CLSU Collegian highlight on the left.
+            </p>
+          ) : (
+            <div className="existing-list">
+              {existingNews.map((n) => (
+                <div className="existing-row" key={`${n.rowNumber}-${n.title}`}>
+                  <strong>{n.title}</strong>
+                  <span className="muted">({n.source})</span>
+                  <span className={"status-chip " + (n.published ? "live" : "draft")}>
+                    {n.published ? "Live" : "Draft"}
+                  </span>
+                  {n.rowNumber && (
+                    <div className="existing-actions">
+                      <button
+                        type="button"
+                        className="mini-btn"
+                        disabled={busyRow === n.rowNumber}
+                        onClick={() => handleAction("setNewsPublished", n.rowNumber!, !n.published)}
+                      >
+                        {n.published ? "Unpublish" : "Publish"}
+                      </button>
+                      <button
+                        type="button"
+                        className={
+                          "mini-btn " +
+                          (confirmRow === n.rowNumber ? "confirm-danger" : "danger")
                         }
-                      }}
-                    >
-                      {confirmRow === n.rowNumber ? "Confirm retract?" : "Retract"}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+                        disabled={busyRow === n.rowNumber}
+                        onClick={() => {
+                          if (confirmRow === n.rowNumber) {
+                            setConfirmRow(null);
+                            void handleAction("retractNews", n.rowNumber!);
+                          } else {
+                            setConfirmRow(n.rowNumber!);
+                          }
+                        }}
+                      >
+                        {confirmRow === n.rowNumber ? "Confirm retract?" : "Retract"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </aside>
     </section>
   );
 }

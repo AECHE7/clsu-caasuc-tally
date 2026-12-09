@@ -3,8 +3,7 @@ import { cookies } from "next/headers";
 import { checkAuthCookies } from "@/lib/auth.server";
 import { readSheet } from "@/lib/sheets.server";
 import BrandLogo from "@/components/BrandLogo";
-import EncodeForm from "@/components/EncodeForm";
-import NewsPostForm from "@/components/NewsPostForm";
+import EncodeWorkspace from "@/components/EncodeWorkspace";
 import StaffLoginCard from "@/components/StaffLoginCard";
 
 export const dynamic = "force-dynamic";
@@ -54,59 +53,53 @@ export default async function EncodePage({
   }
 
   return (
-    <div className="wrap">
-      <header className="masthead">
-        <div className="masthead-top">
-          <div className="brand-lockup">
-            <BrandLogo size={46} />
-            <div>
-              <div className="eyebrow">
-                CAASUC 3 · {isAdmin ? "Admin" : "Staff"} Portal
-              </div>
-              <h1>Encode Competition Results</h1>
+    <>
+      <div className="encode-sticky-bar">
+        <header className="encode-topbar">
+          <div className="encode-brand">
+            <BrandLogo size={28} />
+            <div className="encode-brand-text">
+              <h1>Result Encoder</h1>
+              <span className="encode-role-pill">{isAdmin ? "Admin" : "Staff"}</span>
             </div>
           </div>
-          <div className="header-actions">
-            <a className="icon-btn" href="/guide">
-              Staff guide &amp; PDF
+          <nav className="encode-nav-actions" aria-label="Staff navigation">
+            <a className="encode-nav-btn" href="/">
+              Board
             </a>
             {isAdmin && (
-              <a className="icon-btn" href="/admin">
-                QA checks
+              <a className="encode-nav-btn" href="/admin">
+                QA
               </a>
             )}
-            <a className="icon-btn" href="/">
-              Public board →
+            <a className="encode-nav-btn" href="/guide">
+              Guide
             </a>
             <form method="post" action="/api/admin-logout" style={{ margin: 0 }}>
               <input type="hidden" name="next" value="/encode" />
-              <button type="submit" className="icon-btn">
+              <button type="submit" className="encode-nav-btn">
                 Sign out
               </button>
             </form>
-          </div>
-        </div>
-        <p className="dates">
-          Pick a category and event, enter the top placements, and submit straight to the
-          live sheet. Points are calculated for you.
-        </p>
-      </header>
+          </nav>
+        </header>
+      </div>
 
-      {failure ? (
-        <div className="notice err-notice">
-          <strong>Could not load sheet metadata.</strong> {failure}
-        </div>
-      ) : (
-        <>
-          <EncodeForm
+      <div className="wrap encode-page-wrap">
+        {failure ? (
+          <div className="notice err-notice">
+            <strong>Could not load sheet metadata.</strong> {failure}
+          </div>
+        ) : (
+          <EncodeWorkspace
             schools={schools}
             competitions={competitions}
             existingRows={existingRows}
+            existingNews={existingNews}
             initialIncoming={initialIncoming}
           />
-          <NewsPostForm existingNews={existingNews} />
-        </>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
