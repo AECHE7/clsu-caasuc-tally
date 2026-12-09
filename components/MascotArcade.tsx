@@ -116,6 +116,7 @@ export default function MascotArcade({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [sfxOn, setSfxOn] = useState(true);
   const [thumbPct, setThumbPct] = useState(50);
+  const [badgeFilter, setBadgeFilter] = useState<"all" | "earned" | "locked">("all");
 
   const [hud, setHud] = useState({
     score: 0,
@@ -1580,19 +1581,93 @@ export default function MascotArcade({
     : 0;
   const accent = SUC_COLORS[profile.school] ?? "#f59e0b";
   const maxTime = game === "beat" ? 45 : 60;
+  const maxBest = hydrated
+    ? Math.max(
+        profile.bestScores.dash,
+        profile.bestScores.catch,
+        profile.bestScores.match,
+        profile.bestScores.beat,
+      )
+    : 0;
+  const activeSchoolStanding = standings.find(
+    (s) => s.school.toUpperCase() === profile.school.toUpperCase(),
+  );
+  const filteredBadges = ARCADE_BADGES.filter((b) => {
+    const earned = hydrated && profile.badges.includes(b.id);
+    if (badgeFilter === "earned") return earned;
+    if (badgeFilter === "locked") return !earned;
+    return true;
+  });
+
+  const renderRosterFields = (inputId: string) => (
+    <>
+      <div className="arcade-player-input">
+        <label htmlFor={inputId} className="arcade-label">
+          Player Name (shown on your Shareable Score Card)
+        </label>
+        <input
+          id={inputId}
+          type="text"
+          maxLength={22}
+          placeholder="e.g. Juan Dela Cruz"
+          value={profile.playerName}
+          onChange={(e) => handleNameChange(e.target.value)}
+          className="arcade-name-field"
+        />
+      </div>
+
+      <div className="arcade-roster-head">
+        <span className="arcade-label">Select Your 32-Bit SUC Mascot</span>
+        <span className="arcade-badge-count">
+          <IconTrophy size={12} />
+          {hydrated ? profile.badges.length : 0}/{ARCADE_BADGES.length}
+        </span>
+      </div>
+
+      <div className="arcade-roster-grid" role="radiogroup" aria-label="Select SUC mascot">
+        {SUC_CODES.map((code) => {
+          const active = profile.school === code;
+          return (
+            <button
+              key={code}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              className={"arcade-char-btn" + (active ? " active" : "")}
+              style={
+                active
+                  ? ({ "--char-accent": SUC_COLORS[code] } as React.CSSProperties)
+                  : undefined
+              }
+              onClick={() => handleSelectSchool(code)}
+              title={`${code} · ${MASCOT_MONIKER[code]}`}
+            >
+              <MascotSprite
+                code={code}
+                size={36}
+                mode="idle"
+                showFx={false}
+              />
+              <span className="arcade-char-code">{code}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
 
   return (
     <div className="arcade-shell">
-      {/* 1. Mobile-First 4-Game Switcher */}
-      <nav className="arcade-seg-bar four-up" role="tablist" aria-label="Choose mini-game">
+      {/* 1. Compact Single-Row 4-Game Selector Strip */}
+      <nav className="arcade-game-strip" role="tablist" aria-label="Choose mini-game">
         {(
           [
-            ["dash", "Medal Dash", profile.bestScores.dash],
-            ["catch", "Trophy Catch", profile.bestScores.catch],
-            ["match", "Mascot Match", profile.bestScores.match],
-            ["beat", "Stage Beat", profile.bestScores.beat],
-          ] as [ArcadeGameId, string, number][]
-        ).map(([id, label, best]) => (
+            ["dash", "Runner", "Medal Dash", profile.bestScores.dash],
+            ["catch", "Catcher", "Trophy Catch", profile.bestScores.catch],
+            ["match", "Memory", "Mascot Match", profile.bestScores.match],
+            ["beat", "Rhythm", "Stage Beat", profile.bestScores.beat],
+          ] as [ArcadeGameId, string, string, number][]
+        ).map(([id, tag, label, best]) => (
           <button
             key={id}
             type="button"
@@ -1601,587 +1676,600 @@ export default function MascotArcade({
             className={"arcade-seg-btn" + (game === id ? " active" : "")}
             onClick={() => handleSwitchGame(id)}
           >
+            <em className="arcade-seg-tag">{tag}</em>
             <strong>{label}</strong>
             <span>Best {hydrated ? best : 0}</span>
           </button>
         ))}
       </nav>
 
-      {/* 2. Compact Collapsible Player & Mascot Bar */}
-      <section
-        className="arcade-player-bar"
-        style={{ "--player-accent": accent } as React.CSSProperties}
-      >
-        <button
-          type="button"
-          className="arcade-player-summary"
-          onClick={() => setPickerOpen((o) => !o)}
-          aria-expanded={pickerOpen}
-        >
-          <MascotSprite
-            code={profile.school}
-            size={40}
-            mode={status === "playing" ? "sprint" : "idle"}
-            showFx={false}
-          />
-          <div className="arcade-player-meta">
-            <strong>{profile.playerName.trim() || "Tap to set your name"}</strong>
-            <span>
-              <b style={{ color: accent }}>{profile.school}</b> ·{" "}
-              {MASCOT_MONIKER[profile.school]}
-            </span>
-          </div>
-          <span className="arcade-customize-chip">
-            <span>{pickerOpen ? "Done" : "Switch"}</span>
-            <span className={"chev" + (pickerOpen ? " open" : "")}>
-              <IconChevronDown size={13} />
-            </span>
-          </span>
-        </button>
-
-        {pickerOpen && (
-          <div className="arcade-picker-drawer">
-            <div className="arcade-player-input">
-              <label htmlFor="arcade-player-name" className="arcade-label">
-                Player Name (shown on your Shareable Score Card)
-              </label>
-              <input
-                id="arcade-player-name"
-                type="text"
-                maxLength={22}
-                placeholder="e.g. Juan Dela Cruz"
-                value={profile.playerName}
-                onChange={(e) => handleNameChange(e.target.value)}
-                className="arcade-name-field"
-              />
-            </div>
-
-            <div className="arcade-roster-head">
-              <span className="arcade-label">Select Your 24-Frame SUC Mascot</span>
-              <span className="arcade-badge-count">
-                <IconTrophy size={12} />
-                {hydrated ? profile.badges.length : 0}/{ARCADE_BADGES.length}
-              </span>
-            </div>
-
-            <div className="arcade-roster-grid" role="radiogroup" aria-label="Select SUC mascot">
-              {SUC_CODES.map((code) => {
-                const active = profile.school === code;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    className={"arcade-char-btn" + (active ? " active" : "")}
-                    style={
-                      active
-                        ? ({ "--char-accent": SUC_COLORS[code] } as React.CSSProperties)
-                        : undefined
-                    }
-                    onClick={() => handleSelectSchool(code)}
-                    title={`${code} · ${MASCOT_MONIKER[code]}`}
-                  >
-                    <MascotSprite
-                      code={code}
-                      size={36}
-                      mode="idle"
-                      showFx={false}
-                    />
-                    <span className="arcade-char-code">{code}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* 3. Above-the-Fold Playable Arcade Stage */}
-      <section className="arcade-stage-card">
-        <div className="arcade-hud">
-          <div className="arcade-hud-item">
-            <span>SCORE</span>
-            <strong>{hud.score}</strong>
-          </div>
-          <div className="arcade-hud-item">
-            <span>COMBO</span>
-            <strong className={hud.combo >= 5 ? "hot" : ""}>{hud.combo}×</strong>
-          </div>
-          {(game === "catch" || game === "match" || game === "beat") && (
-            <div className="arcade-hud-item">
-              <span>TIME</span>
-              <strong className={hud.timeLeft <= 10 ? "warn" : ""}>{hud.timeLeft}s</strong>
-            </div>
-          )}
-          {game === "catch" && (
-            <div className="arcade-hud-item">
-              <span>LIVES</span>
-              <strong className="lives">{"♥".repeat(Math.max(0, hud.lives))}</strong>
-            </div>
-          )}
-          {game === "match" && (
-            <div className="arcade-hud-item">
-              <span>PAIRS</span>
-              <strong>{matchCards.filter((c) => c.matched).length / 2}/8</strong>
-            </div>
-          )}
-          {hud.shield && <div className="arcade-power-pill shield">SHIELD</div>}
-          {hud.magnet > 0 && (
-            <div className="arcade-power-pill magnet">MAGNET {hud.magnet}s</div>
-          )}
-          {hud.fever > 0 && <div className="arcade-fever-pill">2× FEVER {hud.fever}s</div>}
-
-          <div className="arcade-hud-right">
-            {game === "match" && status === "playing" && (
+      {/* 2. Mobile-First Arcade Cabinet + Desktop 2-Column Bento */}
+      <div className="arcade-bento">
+        <div className="arcade-cabinet-col">
+          <section className="arcade-stage-card arcade-cabinet">
+            {/* Unified Cabinet Top Bezel: Player + Mascot + Switch (mobile) + Peek + SFX */}
+            <div className="arcade-bezel">
               <button
                 type="button"
-                className={"arcade-peek-btn" + (peekUsed ? " used" : "")}
-                onClick={triggerPeekFlash}
-                disabled={peekUsed || peeking}
+                className="arcade-bezel-id"
+                onClick={() => setPickerOpen((o) => !o)}
+                aria-expanded={pickerOpen}
               >
-                {peekUsed ? "Peek Used" : "Peek Flash"}
+                <MascotSprite
+                  code={profile.school}
+                  size={36}
+                  mode={status === "playing" ? "sprint" : "idle"}
+                  showFx={false}
+                />
+                <div className="arcade-player-meta">
+                  <strong>{profile.playerName.trim() || "Tap to set name"}</strong>
+                  <span>
+                    <b style={{ color: accent }}>{profile.school}</b> ·{" "}
+                    {MASCOT_MONIKER[profile.school]}
+                  </span>
+                </div>
+                <span className="arcade-customize-chip arcade-bezel-switch">
+                  <span>{pickerOpen ? "Done" : "Switch"}</span>
+                  <span className={"chev" + (pickerOpen ? " open" : "")}>
+                    <IconChevronDown size={13} />
+                  </span>
+                </span>
               </button>
-            )}
-            <button
-              type="button"
-              className={"arcade-sfx-btn" + (sfxOn ? " on" : "")}
-              onClick={() => setSfxOn((v) => !v)}
-              aria-pressed={sfxOn}
-            >
-              {sfxOn ? "SFX ON" : "MUTED"}
-            </button>
-          </div>
-        </div>
 
-        {(game === "catch" || game === "match" || game === "beat") && (
-          <div className="arcade-timer-bar" aria-hidden="true">
-            <div
-              className={"arcade-timer-fill" + (hud.timeLeft <= 10 ? " low" : "")}
-              style={{
-                width: `${Math.max(0, Math.min(100, (hud.timeLeft / maxTime) * 100))}%`,
-              }}
-            />
-          </div>
-        )}
-
-        <div
-          className={
-            "arcade-canvas-wrap" +
-            (game === "match" ? " is-match" : "") +
-            (hud.fever > 0 ? " is-fever" : "")
-          }
-        >
-          {milestone && (
-            <div className="arcade-milestone-toast" role="status" aria-live="polite">
-              {milestone}
-            </div>
-          )}
-          {peeking && (
-            <div className="arcade-peek-banner" role="status">
-              PEEK FLASH ACTIVE!
-            </div>
-          )}
-          {game === "match" ? (
-            <div className="match-board" aria-label="SUC Mascot Match board">
-              {(matchCards.length > 0
-                ? matchCards
-                : Array.from({ length: 16 }, (_, uid) => ({
-                    uid,
-                    code: SUC_CODES[uid % 8],
-                    flipped: false,
-                    matched: false,
-                  }))
-              ).map((card) => {
-                const revealed = peeking || card.flipped || card.matched;
-                const cAccent = SUC_COLORS[card.code] ?? "#f59e0b";
-                const isPride = card.code === profile.school;
-                return (
+              <div className="arcade-bezel-tools">
+                {game === "match" && status === "playing" && (
                   <button
-                    key={card.uid}
                     type="button"
-                    className={
-                      "match-card" +
-                      (revealed ? " flipped" : "") +
-                      (card.matched ? " matched" : "") +
-                      (isPride && card.matched ? " pride" : "")
-                    }
-                    style={{ "--card-accent": cAccent } as React.CSSProperties}
-                    onClick={() => handleFlipMatchCard(card.uid)}
-                    disabled={status !== "playing" || revealed}
-                    aria-label={
-                      revealed
-                        ? `${card.code} ${MASCOT_MONIKER[card.code]}`
-                        : "Hidden mascot card"
-                    }
+                    className={"arcade-peek-btn" + (peekUsed ? " used" : "")}
+                    onClick={triggerPeekFlash}
+                    disabled={peekUsed || peeking}
                   >
-                    <span className="match-card-inner">
-                      <span className="match-card-back">
-                        <img
-                          src="/logos/rcaf-2026-logo.png"
-                          alt="CAASUC 3 RCAF 2026"
-                          className="match-back-logo"
-                          draggable={false}
-                        />
-                      </span>
-                      <span className="match-card-front">
-                        {isPride && <span className="match-2x-tag">2×</span>}
-                        <MascotSprite
-                          code={card.code}
-                          size={44}
-                          mode={card.matched ? "celebrate" : "idle"}
-                          showFx={card.matched}
-                        />
-                        <strong className="match-front-code">{card.code}</strong>
-                        <span className="match-front-moniker">
-                          {MASCOT_MONIKER[card.code]}
-                        </span>
-                      </span>
-                    </span>
+                    {peekUsed ? "Peek Used" : "Peek Flash"}
                   </button>
-                );
-              })}
+                )}
+                <button
+                  type="button"
+                  className={"arcade-sfx-btn" + (sfxOn ? " on" : "")}
+                  onClick={() => setSfxOn((v) => !v)}
+                  aria-pressed={sfxOn}
+                >
+                  {sfxOn ? "SFX ON" : "MUTED"}
+                </button>
+              </div>
             </div>
-          ) : (
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_W}
-              height={CANVAS_H}
-              className="arcade-canvas"
-              onPointerDown={handleCanvasPointerDown}
-              onPointerMove={handleCanvasPointerMove}
-            />
-          )}
 
-          {status === "ready" && (
-            <div className="arcade-overlay ready-stage" onClick={startGame}>
+            {pickerOpen && (
+              <div className="arcade-mobile-drawer">
+                {renderRosterFields("arcade-player-name-mobile")}
+              </div>
+            )}
+
+            {/* Compact Live Score & Status HUD */}
+            <div className="arcade-hud">
+              <div className="arcade-hud-item">
+                <span>SCORE</span>
+                <strong>{hud.score}</strong>
+              </div>
+              <div className="arcade-hud-item">
+                <span>COMBO</span>
+                <strong className={hud.combo >= 5 ? "hot" : ""}>{hud.combo}×</strong>
+              </div>
+              {(game === "catch" || game === "match" || game === "beat") && (
+                <div className="arcade-hud-item">
+                  <span>TIME</span>
+                  <strong className={hud.timeLeft <= 10 ? "warn" : ""}>{hud.timeLeft}s</strong>
+                </div>
+              )}
+              {game === "catch" && (
+                <div className="arcade-hud-item">
+                  <span>LIVES</span>
+                  <strong className="lives">{"♥".repeat(Math.max(0, hud.lives))}</strong>
+                </div>
+              )}
+              {game === "match" && (
+                <div className="arcade-hud-item">
+                  <span>PAIRS</span>
+                  <strong>{matchCards.filter((c) => c.matched).length / 2}/8</strong>
+                </div>
+              )}
+              {hud.shield && <div className="arcade-power-pill shield">SHIELD</div>}
+              {hud.magnet > 0 && (
+                <div className="arcade-power-pill magnet">MAGNET {hud.magnet}s</div>
+              )}
+              {hud.fever > 0 && <div className="arcade-fever-pill">2× FEVER {hud.fever}s</div>}
+              <div className="arcade-hud-right">
+                <div className="arcade-hud-item right">
+                  <span>BEST</span>
+                  <strong>{hydrated ? profile.bestScores[game] : 0}</strong>
+                </div>
+              </div>
+            </div>
+
+            {(game === "catch" || game === "match" || game === "beat") && (
+              <div className="arcade-timer-bar" aria-hidden="true">
+                <div
+                  className={"arcade-timer-fill" + (hud.timeLeft <= 10 ? " low" : "")}
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (hud.timeLeft / maxTime) * 100))}%`,
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Playable Stage (collapses cleanly when Post-Game Share Card takes focus) */}
+            {status !== "gameover" && (
               <div
-                className="ready-mascot-ring"
-                style={{ "--ring-accent": accent } as React.CSSProperties}
+                className={
+                  "arcade-canvas-wrap" +
+                  (game === "match" ? " is-match" : "") +
+                  (hud.fever > 0 ? " is-fever" : "")
+                }
               >
-                <MascotSprite code={profile.school} size={74} mode="celebrate" />
-              </div>
-              <div className="ready-best-pill">
-                <IconTrophy size={12} />
-                <span>BEST TO BEAT: {hydrated ? profile.bestScores[game] : 0}</span>
-              </div>
-              <h3>{GAME_LABELS[game]}</h3>
-              <div className="ready-legend">
-                {game === "dash" ? (
-                  <>
-                    <span>TAP Jump ×2</span>
-                    <span className="chip-cyan">SH Shield</span>
-                    <span className="chip-gold">2× Fever</span>
-                  </>
-                ) : game === "catch" ? (
-                  <>
-                    <span>SLIDE Move</span>
-                    <span className="chip-purple">MG Magnet</span>
-                    <span className="chip-gold">+30 Trophy</span>
-                    <span className="chip-red">✕ Dodge</span>
-                  </>
-                ) : game === "match" ? (
-                  <>
-                    <span>8 SUC Pairs</span>
-                    <span className="chip-cyan">1× Peek Flash</span>
-                    <span className="chip-gold">2× {profile.school} Bonus</span>
-                  </>
+                {milestone && (
+                  <div className="arcade-milestone-toast" role="status" aria-live="polite">
+                    {milestone}
+                  </div>
+                )}
+                {peeking && (
+                  <div className="arcade-peek-banner" role="status">
+                    PEEK FLASH ACTIVE!
+                  </div>
+                )}
+                {game === "match" ? (
+                  <div className="match-board" aria-label="SUC Mascot Match board">
+                    {(matchCards.length > 0
+                      ? matchCards
+                      : Array.from({ length: 16 }, (_, uid) => ({
+                          uid,
+                          code: SUC_CODES[uid % 8],
+                          flipped: false,
+                          matched: false,
+                        }))
+                    ).map((card) => {
+                      const revealed = peeking || card.flipped || card.matched;
+                      const cAccent = SUC_COLORS[card.code] ?? "#f59e0b";
+                      const isPride = card.code === profile.school;
+                      return (
+                        <button
+                          key={card.uid}
+                          type="button"
+                          className={
+                            "match-card" +
+                            (revealed ? " flipped" : "") +
+                            (card.matched ? " matched" : "") +
+                            (isPride && card.matched ? " pride" : "")
+                          }
+                          style={{ "--card-accent": cAccent } as React.CSSProperties}
+                          onClick={() => handleFlipMatchCard(card.uid)}
+                          disabled={status !== "playing" || revealed}
+                          aria-label={
+                            revealed
+                              ? `${card.code} ${MASCOT_MONIKER[card.code]}`
+                              : "Hidden mascot card"
+                          }
+                        >
+                          <span className="match-card-inner">
+                            <span className="match-card-back">
+                              <img
+                                src="/logos/rcaf-2026-logo.png"
+                                alt="CAASUC 3 RCAF 2026"
+                                className="match-back-logo"
+                                draggable={false}
+                              />
+                            </span>
+                            <span className="match-card-front">
+                              {isPride && <span className="match-2x-tag">2×</span>}
+                              <MascotSprite
+                                code={card.code}
+                                size={44}
+                                mode={card.matched ? "celebrate" : "idle"}
+                                showFx={card.matched}
+                              />
+                              <strong className="match-front-code">{card.code}</strong>
+                              <span className="match-front-moniker">
+                                {MASCOT_MONIKER[card.code]}
+                              </span>
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 ) : (
-                  <>
-                    <span>◀ ● ▶ Tap on Beat</span>
-                    <span className="chip-cyan">2× Star Notes</span>
-                    <span className="chip-gold">12× Fever</span>
-                  </>
+                  <canvas
+                    ref={canvasRef}
+                    width={CANVAS_W}
+                    height={CANVAS_H}
+                    className="arcade-canvas"
+                    onPointerDown={handleCanvasPointerDown}
+                    onPointerMove={handleCanvasPointerMove}
+                  />
+                )}
+
+                {status === "ready" && (
+                  <div className="arcade-overlay ready-stage" onClick={startGame}>
+                    <div
+                      className="ready-mascot-ring"
+                      style={{ "--ring-accent": accent } as React.CSSProperties}
+                    >
+                      <MascotSprite code={profile.school} size={74} mode="celebrate" />
+                    </div>
+                    <div className="ready-best-pill">
+                      <IconTrophy size={12} />
+                      <span>BEST TO BEAT: {hydrated ? profile.bestScores[game] : 0}</span>
+                    </div>
+                    <h3>{GAME_LABELS[game]}</h3>
+                    <div className="ready-legend">
+                      {game === "dash" ? (
+                        <>
+                          <span>TAP Jump ×2</span>
+                          <span className="chip-cyan">SH Shield</span>
+                          <span className="chip-gold">2× Fever</span>
+                        </>
+                      ) : game === "catch" ? (
+                        <>
+                          <span>SLIDE Move</span>
+                          <span className="chip-purple">MG Magnet</span>
+                          <span className="chip-gold">+30 Trophy</span>
+                          <span className="chip-red">✕ Dodge</span>
+                        </>
+                      ) : game === "match" ? (
+                        <>
+                          <span>8 SUC Pairs</span>
+                          <span className="chip-cyan">1× Peek Flash</span>
+                          <span className="chip-gold">2× {profile.school} Bonus</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>◀ ● ▶ Tap on Beat</span>
+                          <span className="chip-cyan">2× Star Notes</span>
+                          <span className="chip-gold">12× Fever</span>
+                        </>
+                      )}
+                    </div>
+                    <button type="button" className="arcade-play-btn" onClick={startGame}>
+                      <IconPlay size={16} />
+                      <span>Play as {profile.school}</span>
+                    </button>
+                  </div>
+                )}
+
+                {countdownText && (
+                  <div className="arcade-countdown-overlay" aria-live="assertive">
+                    <span
+                      key={countdownText}
+                      className={"arcade-countdown-num" + (countdownText === "GO!" ? " is-go" : "")}
+                    >
+                      {countdownText}
+                    </span>
+                  </div>
+                )}
+
+                {status === "paused" && (
+                  <div className="arcade-overlay">
+                    <h3>Paused for Live Result!</h3>
+                    <p>An official CAASUC 3 update just arrived. Resume anytime.</p>
+                    <button
+                      type="button"
+                      className="arcade-play-btn"
+                      onClick={() => setStatus("playing")}
+                    >
+                      <IconPlay size={16} />
+                      <span>Resume Game</span>
+                    </button>
+                  </div>
                 )}
               </div>
-              <button type="button" className="arcade-play-btn" onClick={startGame}>
-                <IconPlay size={16} />
-                <span>Play as {profile.school}</span>
-              </button>
-            </div>
-          )}
+            )}
 
-          {countdownText && (
-            <div className="arcade-countdown-overlay" aria-live="assertive">
-              <span
-                key={countdownText}
-                className={"arcade-countdown-num" + (countdownText === "GO!" ? " is-go" : "")}
-              >
-                {countdownText}
-              </span>
-            </div>
-          )}
-
-          {status === "paused" && (
-            <div className="arcade-overlay">
-              <h3>Paused for Live Result!</h3>
-              <p>An official CAASUC 3 update just arrived. Resume anytime.</p>
+            {/* Dedicated Tactile Mobile Thumb Controls */}
+            {game === "dash" && status === "playing" && (
               <button
                 type="button"
-                className="arcade-play-btn"
-                onClick={() => setStatus("playing")}
-              >
-                <IconPlay size={16} />
-                <span>Resume Game</span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Dedicated Tactile Mobile Thumb Controls */}
-        {game === "dash" && status === "playing" && (
-          <button
-            type="button"
-            className="arcade-thumb-jump"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              triggerJump();
-            }}
-          >
-            TAP TO JUMP · DOUBLE-JUMP READY
-          </button>
-        )}
-
-        {game === "catch" && status === "playing" && (
-          <div
-            className="arcade-thumb-slider"
-            onPointerDown={handleThumbSlide}
-            onPointerMove={handleThumbSlide}
-            role="slider"
-            aria-label="Slide to move mascot left or right"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={thumbPct}
-          >
-            <span className="ats-hint">◀ SLIDE THUMB HERE ▶</span>
-            <span
-              className="ats-knob"
-              style={{ left: `${thumbPct}%`, background: accent }}
-            />
-          </div>
-        )}
-
-        {game === "beat" && status === "playing" && (
-          <div className="beat-pads" role="group" aria-label="Stage Beat lane pads">
-            {(
-              [
-                [0, "◀", "beat-pad-0"],
-                [1, "●", "beat-pad-1"],
-                [2, "▶", "beat-pad-2"],
-              ] as [0 | 1 | 2, string, string][]
-            ).map(([lane, icon, cls]) => (
-              <button
-                key={lane}
-                type="button"
-                className={`beat-pad ${cls}`}
-                data-flash={laneFlash[lane]}
+                className="arcade-thumb-jump"
                 onPointerDown={(e) => {
                   e.preventDefault();
-                  hitBeatLane(lane);
+                  triggerJump();
                 }}
               >
-                <span>{icon}</span>
-                <small>{lane === 0 ? "LEFT" : lane === 1 ? "CENTER" : "RIGHT"}</small>
+                TAP TO JUMP · DOUBLE-JUMP READY
               </button>
-            ))}
-          </div>
-        )}
+            )}
 
-        {/* Upgraded Esports Trading-Card Shareable Score Card + Celebratory Confetti */}
-        {status === "gameover" && summary && tier && (
-          <div className="arcade-result-wrap">
-            {(summary.isNewBest || summary.newBadges.length > 0 || summary.score >= 150) && (
-              <div className="arcade-confetti" aria-hidden="true">
-                {Array.from({ length: 24 }, (_, ci) => (
-                  <span
-                    key={ci}
-                    className="arcade-conf-piece"
-                    style={
-                      {
-                        left: `${(ci * 17 + 7) % 94}%`,
-                        animationDelay: `${(ci % 8) * 0.08}s`,
-                        background:
-                          ci % 4 === 0
-                            ? "#facc15"
-                            : ci % 4 === 1
-                              ? accent
-                              : ci % 4 === 2
-                                ? "#38bdf8"
-                                : "#f43f5e",
-                      } as React.CSSProperties
-                    }
-                  />
+            {game === "catch" && status === "playing" && (
+              <div
+                className="arcade-thumb-slider"
+                onPointerDown={handleThumbSlide}
+                onPointerMove={handleThumbSlide}
+                role="slider"
+                aria-label="Slide to move mascot left or right"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={thumbPct}
+              >
+                <span className="ats-hint">◀ SLIDE THUMB HERE ▶</span>
+                <span
+                  className="ats-knob"
+                  style={{ left: `${thumbPct}%`, background: accent }}
+                />
+              </div>
+            )}
+
+            {game === "beat" && status === "playing" && (
+              <div className="beat-pads" role="group" aria-label="Stage Beat lane pads">
+                {(
+                  [
+                    [0, "◀", "beat-pad-0"],
+                    [1, "●", "beat-pad-1"],
+                    [2, "▶", "beat-pad-2"],
+                  ] as [0 | 1 | 2, string, string][]
+                ).map(([lane, icon, cls]) => (
+                  <button
+                    key={lane}
+                    type="button"
+                    className={`beat-pad ${cls}`}
+                    data-flash={laneFlash[lane]}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      hitBeatLane(lane);
+                    }}
+                  >
+                    <span>{icon}</span>
+                    <small>{lane === 0 ? "LEFT" : lane === 1 ? "CENTER" : "RIGHT"}</small>
+                  </button>
                 ))}
               </div>
             )}
-            <div
-              className="arcade-share-card holo"
-              style={
-                { "--card-accent": SUC_COLORS[summary.school] ?? "#f59e0b" } as React.CSSProperties
-              }
-            >
-              <div className="asc-header-brand">
-                <img
-                  src="/logos/rcaf-2026-logo.png"
-                  alt="CAASUC 3 RCAF 2026"
-                  className="asc-logo"
-                />
-                <div className="asc-header-copy">
-                  <span className="asc-event">CAASUC 3 RCAF 2026</span>
-                  <span className="asc-sub">FAN ARCADE · OFFICIAL SCORE CARD</span>
-                </div>
-                <span className="asc-game-pill">{GAME_LABELS[summary.game]}</span>
-              </div>
 
-              <div className="asc-hero">
-                <div className="asc-mascot-spotlight">
-                  <MascotSprite code={summary.school} size={86} mode="celebrate" />
-                </div>
-                <div className="asc-identity">
-                  <div className="asc-name">
-                    {profile.playerName.trim() || "CAASUC 3 Delegate"}
-                  </div>
-                  <div className="asc-school">
-                    {summary.school} · {MASCOT_MONIKER[summary.school]}
-                  </div>
-                  <span
-                    className="asc-tier"
-                    style={{ borderColor: tier.color, color: tier.color }}
-                  >
-                    {tier.label}
-                  </span>
-                </div>
-              </div>
-
-              {(() => {
-                const st = standings.find(
-                  (s) => s.school.toUpperCase() === summary.school.toUpperCase(),
-                );
-                if (!st || st.points <= 0) return null;
-                return (
-                  <div className="asc-standing-bar">
-                    <IconTrophy size={13} />
-                    <span>
-                      Official CAASUC 3 Standing: <strong>#{st.position}</strong> ·{" "}
-                      <strong>{st.points} pts</strong> ({st.medals[0]}G {st.medals[1]}S{" "}
-                      {st.medals[2]}B)
-                    </span>
-                  </div>
-                );
-              })()}
-
-              <div className="asc-stats">
-                <div>
-                  <span>SCORE</span>
-                  <strong>
-                    {animatedScore}
-                    {summary.isNewBest && <em>BEST</em>}
-                  </strong>
-                </div>
-                <div>
-                  <span>
-                    {summary.game === "match"
-                      ? "PAIRS"
-                      : summary.game === "beat"
-                        ? "PERFECTS"
-                        : "GOLDS"}
-                  </span>
-                  <strong>{summary.golds}</strong>
-                </div>
-                <div>
-                  <span>MAX COMBO</span>
-                  <strong>{summary.maxCombo}×</strong>
-                </div>
-              </div>
-
-              {summary.newBadges.length > 0 && (
-                <div className="asc-unlocked">
-                  <span className="asc-unlocked-label">NEW ACHIEVEMENT UNLOCKED!</span>
-                  <div className="asc-badge-pills">
-                    {summary.newBadges.map((b) => (
-                      <span key={b.id} className="asc-badge-pill">
-                        <b>{b.shortIcon}</b> {b.name}
-                      </span>
+            {/* Post-Game Focus Stage: Trading Card + Confetti replaces canvas smoothly */}
+            {status === "gameover" && summary && tier && (
+              <div className="arcade-result-wrap">
+                {(summary.isNewBest || summary.newBadges.length > 0 || summary.score >= 150) && (
+                  <div className="arcade-confetti" aria-hidden="true">
+                    {Array.from({ length: 24 }, (_, ci) => (
+                      <span
+                        key={ci}
+                        className="arcade-conf-piece"
+                        style={
+                          {
+                            left: `${(ci * 17 + 7) % 94}%`,
+                            animationDelay: `${(ci % 8) * 0.08}s`,
+                            background:
+                              ci % 4 === 0
+                                ? "#facc15"
+                                : ci % 4 === 1
+                                  ? accent
+                                  : ci % 4 === 2
+                                    ? "#38bdf8"
+                                    : "#f43f5e",
+                          } as React.CSSProperties
+                        }
+                      />
                     ))}
                   </div>
+                )}
+                <div
+                  className="arcade-share-card holo"
+                  style={
+                    { "--card-accent": SUC_COLORS[summary.school] ?? "#f59e0b" } as React.CSSProperties
+                  }
+                >
+                  <div className="asc-header-brand">
+                    <img
+                      src="/logos/rcaf-2026-logo.png"
+                      alt="CAASUC 3 RCAF 2026"
+                      className="asc-logo"
+                    />
+                    <div className="asc-header-copy">
+                      <span className="asc-event">CAASUC 3 RCAF 2026</span>
+                      <span className="asc-sub">FAN ARCADE · OFFICIAL SCORE CARD</span>
+                    </div>
+                    <span className="asc-game-pill">{GAME_LABELS[summary.game]}</span>
+                  </div>
+
+                  <div className="asc-hero">
+                    <div className="asc-mascot-spotlight">
+                      <MascotSprite code={summary.school} size={86} mode="celebrate" />
+                    </div>
+                    <div className="asc-identity">
+                      <div className="asc-name">
+                        {profile.playerName.trim() || "CAASUC 3 Delegate"}
+                      </div>
+                      <div className="asc-school">
+                        {summary.school} · {MASCOT_MONIKER[summary.school]}
+                      </div>
+                      <span
+                        className="asc-tier"
+                        style={{ borderColor: tier.color, color: tier.color }}
+                      >
+                        {tier.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const st = standings.find(
+                      (s) => s.school.toUpperCase() === summary.school.toUpperCase(),
+                    );
+                    if (!st || st.points <= 0) return null;
+                    return (
+                      <div className="asc-standing-bar">
+                        <IconTrophy size={13} />
+                        <span>
+                          Official CAASUC 3 Standing: <strong>#{st.position}</strong> ·{" "}
+                          <strong>{st.points} pts</strong> ({st.medals[0]}G {st.medals[1]}S{" "}
+                          {st.medals[2]}B)
+                        </span>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="asc-stats">
+                    <div>
+                      <span>SCORE</span>
+                      <strong>
+                        {animatedScore}
+                        {summary.isNewBest && <em>BEST</em>}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>
+                        {summary.game === "match"
+                          ? "PAIRS"
+                          : summary.game === "beat"
+                            ? "PERFECTS"
+                            : "GOLDS"}
+                      </span>
+                      <strong>{summary.golds}</strong>
+                    </div>
+                    <div>
+                      <span>MAX COMBO</span>
+                      <strong>{summary.maxCombo}×</strong>
+                    </div>
+                  </div>
+
+                  {summary.newBadges.length > 0 && (
+                    <div className="asc-unlocked">
+                      <span className="asc-unlocked-label">NEW ACHIEVEMENT UNLOCKED!</span>
+                      <div className="asc-badge-pills">
+                        {summary.newBadges.map((b) => (
+                          <span key={b.id} className="asc-badge-pill">
+                            <b>{b.shortIcon}</b> {b.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="asc-foot">
+                    <span>clsu-caasuc-tally.vercel.app/arcade</span>
+                    <span>
+                      {profile.badges.length}/{ARCADE_BADGES.length} Badges
+                    </span>
+                  </div>
                 </div>
+
+                <div className="arcade-result-actions">
+                  <button type="button" className="arcade-play-btn" onClick={startGame}>
+                    <IconRefresh size={15} />
+                    <span>Play Again</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="arcade-share-btn"
+                    onClick={handleShareCard}
+                    disabled={sharing}
+                  >
+                    <IconShare size={15} />
+                    <span>{sharing ? "Rendering..." : "Share / Save Card"}</span>
+                  </button>
+                </div>
+                {shareMsg && <div className="arcade-share-msg">{shareMsg}</div>}
+                {(() => {
+                  const nextLocked = ARCADE_BADGES.find((b) => !profile.badges.includes(b.id));
+                  if (!nextLocked) return null;
+                  return (
+                    <div className="arcade-next-badge">
+                      <span>NEXT BADGE</span>
+                      <strong>{nextLocked.name}</strong> — {nextLocked.desc}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* 3. Right Rail (stacks on mobile, sticky sidebar on Desktop >= 1024px) */}
+        <aside className="arcade-rail" aria-label="Player roster, stats, and achievement badges">
+          <section className="arcade-desktop-profile">
+            {renderRosterFields("arcade-player-name-desktop")}
+          </section>
+
+          <section className="arcade-stats-strip" aria-label="Player stats">
+            <div className="arcade-stat-tile">
+              <span>RUNS</span>
+              <strong>{hydrated ? profile.totalRuns : 0}</strong>
+            </div>
+            <div className="arcade-stat-tile">
+              <span>TOP SCORE</span>
+              <strong>{maxBest}</strong>
+            </div>
+            <div className="arcade-stat-tile">
+              <span>{profile.school} RANK</span>
+              <strong>
+                {activeSchoolStanding && activeSchoolStanding.points > 0
+                  ? `#${activeSchoolStanding.position} · ${activeSchoolStanding.points}p`
+                  : "—"}
+              </strong>
+            </div>
+          </section>
+
+          <section className="arcade-badges-card">
+            <div className="arcade-badges-head">
+              <div>
+                <h2>Achievement Badges</h2>
+                <p>Earned badges appear on your Share Card</p>
+              </div>
+              <span className="arcade-badge-progress">
+                {hydrated ? profile.badges.length : 0} / {ARCADE_BADGES.length}
+              </span>
+            </div>
+
+            <div className="arcade-badge-bar" aria-hidden="true">
+              <div className="arcade-badge-bar-fill" style={{ width: `${badgePct}%` }} />
+            </div>
+
+            <div className="arcade-badge-filters" role="group" aria-label="Filter achievement badges">
+              {(
+                [
+                  ["all", `All (${ARCADE_BADGES.length})`],
+                  ["earned", `Unlocked (${hydrated ? profile.badges.length : 0})`],
+                  ["locked", `Locked (${ARCADE_BADGES.length - (hydrated ? profile.badges.length : 0)})`],
+                ] as const
+              ).map(([fk, flabel]) => (
+                <button
+                  key={fk}
+                  type="button"
+                  className={"arcade-bf-pill" + (badgeFilter === fk ? " active" : "")}
+                  onClick={() => setBadgeFilter(fk)}
+                >
+                  {flabel}
+                </button>
+              ))}
+            </div>
+
+            <div className="arcade-badges-grid">
+              {filteredBadges.length === 0 ? (
+                <div className="arcade-badges-empty">
+                  {badgeFilter === "earned"
+                    ? "Play a round to unlock your first badge!"
+                    : "Amazing — you unlocked every festival badge!"}
+                </div>
+              ) : (
+                filteredBadges.map((b) => {
+                  const earned = hydrated && profile.badges.includes(b.id);
+                  return (
+                    <div
+                      key={b.id}
+                      className={`arcade-badge-tile tier-${b.tier}` + (earned ? " earned" : " locked")}
+                    >
+                      <div className="abt-icon">
+                        {earned ? <IconCheck size={13} /> : null}
+                        <span>{b.shortIcon}</span>
+                      </div>
+                      <div className="abt-body">
+                        <strong>{b.name}</strong>
+                        <span>{b.desc}</span>
+                      </div>
+                    </div>
+                  );
+                })
               )}
-
-              <div className="asc-foot">
-                <span>clsu-caasuc-tally.vercel.app/arcade</span>
-                <span>
-                  {profile.badges.length}/{ARCADE_BADGES.length} Badges
-                </span>
-              </div>
             </div>
-
-            <div className="arcade-result-actions">
-              <button type="button" className="arcade-play-btn" onClick={startGame}>
-                <IconRefresh size={15} />
-                <span>Play Again</span>
-              </button>
-              <button
-                type="button"
-                className="arcade-share-btn"
-                onClick={handleShareCard}
-                disabled={sharing}
-              >
-                <IconShare size={15} />
-                <span>{sharing ? "Rendering..." : "Share / Save Card"}</span>
-              </button>
-            </div>
-            {shareMsg && <div className="arcade-share-msg">{shareMsg}</div>}
-            {(() => {
-              const nextLocked = ARCADE_BADGES.find((b) => !profile.badges.includes(b.id));
-              if (!nextLocked) return null;
-              return (
-                <div className="arcade-next-badge">
-                  <span>NEXT BADGE</span>
-                  <strong>{nextLocked.name}</strong> — {nextLocked.desc}
-                </div>
-              );
-            })()}
-          </div>
-        )}
-      </section>
-
-      {/* 4. 12-Badge Achievement Trophy Case */}
-      <section className="arcade-badges-card">
-        <div className="arcade-badges-head">
-          <div>
-            <h2>Festival Achievement Badges</h2>
-            <p>Collect all 12 badges — unlocked badges appear on your Shareable Score Card!</p>
-          </div>
-          <span className="arcade-badge-progress">
-            {hydrated ? profile.badges.length : 0} / {ARCADE_BADGES.length}
-          </span>
-        </div>
-
-        <div className="arcade-badge-bar" aria-hidden="true">
-          <div className="arcade-badge-bar-fill" style={{ width: `${badgePct}%` }} />
-        </div>
-
-        <div className="arcade-badges-grid">
-          {ARCADE_BADGES.map((b) => {
-            const earned = hydrated && profile.badges.includes(b.id);
-            return (
-              <div
-                key={b.id}
-                className={`arcade-badge-tile tier-${b.tier}` + (earned ? " earned" : " locked")}
-              >
-                <div className="abt-icon">
-                  {earned ? <IconCheck size={13} /> : null}
-                  <span>{b.shortIcon}</span>
-                </div>
-                <div className="abt-body">
-                  <strong>{b.name}</strong>
-                  <span>{b.desc}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

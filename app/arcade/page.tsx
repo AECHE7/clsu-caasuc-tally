@@ -43,45 +43,49 @@ export default function ArcadePage() {
   const pauseForLive = Boolean(revealResult || activeIncoming);
 
   return (
-    <div className="wrap arcade-page-wrap">
-      <header className="arcade-topbar">
-        <Link href="/" className="arcade-back-btn">
-          <IconArrowLeft size={14} />
-          <span>Tally</span>
-        </Link>
-
-        <div className="arcade-title-group">
-          <FestivalLogo height={24} />
-          <h1>Fan Arcade</h1>
-        </div>
-
-        {leader && leader.points > 0 ? (
-          <Link href="/" className="arcade-live-pill" title="View Live Standings">
-            <span className="dot" />
-            <IconTrophy size={12} />
-            <span>
-              #1 <strong>{leader.school}</strong> · {pubCount}/{totalCount}
-            </span>
+    <>
+      <div className="arcade-sticky-bar">
+        <header className="arcade-topbar arcade-topbar-inner">
+          <Link href="/" className="arcade-back-btn">
+            <IconArrowLeft size={14} />
+            <span>Tally</span>
           </Link>
-        ) : (
-          <span />
-        )}
-      </header>
 
-      <MascotArcade pauseSignal={pauseForLive} standings={data?.standings ?? []} />
+          <div className="arcade-title-group">
+            <FestivalLogo height={24} />
+            <h1>Fan Arcade</h1>
+          </div>
 
-      <footer className="arcade-disclaimer">
-        Scores and badges in Fan Arcade are saved locally on your device for fun and social
-        sharing — they do not affect official CAASUC III RCAF 2026 standings.
-      </footer>
+          {leader && leader.points > 0 ? (
+            <Link href="/" className="arcade-live-pill" title="View Live Standings">
+              <span className="dot" />
+              <IconTrophy size={12} />
+              <span>
+                #1 <strong>{leader.school}</strong> · {pubCount}/{totalCount}
+              </span>
+            </Link>
+          ) : (
+            <span />
+          )}
+        </header>
+      </div>
 
-      <LiveRevealOverlay
-        incomingEvent={activeIncoming}
-        revealResult={revealResult}
-        topSchools={data?.standings?.slice(0, 3).map((s) => s.school)}
-        onDismissReveal={() => setRevealResult(null)}
-        onDismissIncoming={() => setDismissedIncoming(data?.incomingEvent ?? null)}
-      />
-    </div>
+      <div className="wrap arcade-page-wrap">
+        <MascotArcade pauseSignal={pauseForLive} standings={data?.standings ?? []} />
+
+        <footer className="arcade-disclaimer">
+          Scores and badges in Fan Arcade are saved locally on your device for fun and social
+          sharing — they do not affect official CAASUC III RCAF 2026 standings.
+        </footer>
+
+        <LiveRevealOverlay
+          incomingEvent={activeIncoming}
+          revealResult={revealResult}
+          topSchools={data?.standings?.slice(0, 3).map((s) => s.school)}
+          onDismissReveal={() => setRevealResult(null)}
+          onDismissIncoming={() => setDismissedIncoming(data?.incomingEvent ?? null)}
+        />
+      </div>
+    </>
   );
 }

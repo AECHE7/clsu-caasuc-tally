@@ -7845,3 +7845,259 @@ button.primary,
     top: 72px;
   }
 }
+
+
+/* ---------- Mobile-First Arcade Cabinet & Desktop Bento Redesign ---------- */
+.arcade-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+
+.arcade-topbar-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  height: 52px;
+  padding: 0 var(--space-4);
+  margin-bottom: 0;
+}
+
+.arcade-page-wrap {
+  padding-top: 12px;
+  padding-bottom: 40px;
+}
+
+/* Single-Row 4-Game Selector Strip (scroll-snap on narrow phones, 4 equal cols on wider screens) */
+.arcade-game-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(108px, 1fr));
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.arcade-game-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.arcade-game-strip .arcade-seg-btn {
+  scroll-snap-align: start;
+  padding: 7px 6px;
+}
+
+.arcade-seg-tag {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-orange);
+  opacity: 0.9;
+  margin-bottom: 1px;
+}
+
+/* Bento Layout: 1-Column Mobile, 2-Column Desktop (>= 1024px) */
+.arcade-bento {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.arcade-cabinet-col,
+.arcade-rail {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Unified Arcade Cabinet */
+.arcade-cabinet {
+  padding: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+}
+
+.arcade-bezel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.arcade-bezel-id {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.arcade-bezel-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.arcade-mobile-drawer {
+  padding: 10px 0 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arcade-desktop-profile {
+  display: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Compact 3-Tile Stats Strip */
+.arcade-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.arcade-stat-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.arcade-stat-tile span {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.arcade-stat-tile strong {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Badge Filter Pills + Compact 2-Column Mobile Grid */
+.arcade-badge-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.arcade-bf-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.arcade-bf-pill.active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.65);
+  color: var(--ink);
+}
+
+.arcade-badges-empty {
+  grid-column: 1 / -1;
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  background: var(--surface-2);
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+}
+
+@media (max-width: 720px) {
+  .arcade-badges-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .arcade-badge-tile {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .abt-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .arcade-badges-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Desktop 2-Column Arcade Bento (>= 1024px) */
+@media (min-width: 1024px) {
+  .arcade-topbar-inner,
+  .arcade-page-wrap {
+    max-width: 1140px;
+  }
+
+  .arcade-bento {
+    grid-template-columns: 1.52fr 1fr;
+    align-items: start;
+    gap: 18px;
+  }
+
+  .arcade-rail {
+    position: sticky;
+    top: 66px;
+  }
+
+  .arcade-desktop-profile {
+    display: flex;
+  }
+
+  .arcade-bezel-switch,
+  .arcade-mobile-drawer {
+    display: none;
+  }
+
+  .arcade-bezel-id {
+    cursor: default;
+  }
+}
