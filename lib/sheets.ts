@@ -132,18 +132,47 @@ export function parseSheet(
     const r = resultRows[i];
     const line = i + 2; // the real spreadsheet row, so a warning is actionable
     const at = text(r?.[0]) || null;
-    const competition = text(r?.[1]);
+    let competition = text(r?.[1]);
     const school = norm(r?.[2]);
-    const rank = Number(r?.[3]);
-    const entry = text(r?.[4]);
+    let rank = Number(r?.[3]);
+    let entry = text(r?.[4]);
     const isPublished = bool(r?.[5]);
     const overrideRaw = r?.[8];
-    const pointsOverride =
+    let pointsOverride =
       overrideRaw === "" || overrideRaw === undefined || overrideRaw === null
         ? null
         : Number(overrideRaw);
 
     if (!competition && !school) continue; // genuinely blank row
+
+    const compUpper = competition.toUpperCase();
+    if (compUpper === "MR. AND MS. CAASUC 3 CORONATION NIGHT") {
+      if (/^Mr\.\s*CAASUC\s*3\s*:/i.test(entry)) {
+        competition = "Mr. CAASUC 3 2026";
+        entry = entry.replace(/^Mr\.\s*CAASUC\s*3\s*:\s*/i, "").trim();
+      } else if (/^Ms\.\s*CAASUC\s*3\s*:/i.test(entry)) {
+        competition = "Ms. CAASUC 3 2026";
+        entry = entry.replace(/^Ms\.\s*CAASUC\s*3\s*:\s*/i, "").trim();
+        if (Number.isInteger(rank) && rank >= 8 && rank <= 12) {
+          rank = rank - 7;
+          pointsOverride = null;
+        }
+      }
+    } else if (compUpper === "MR. AND MS. CAASUC 3 2026 (TALENT COMPETITION)") {
+      if (/^Mr\.\s*Talent\s*:/i.test(entry)) {
+        competition = "Mr. CAASUC 3 2026 (Talent Competition)";
+        entry = entry.replace(/^Mr\.\s*Talent\s*:\s*/i, "").trim();
+      } else if (/^Ms\.\s*Talent\s*:/i.test(entry)) {
+        competition = "Ms. CAASUC 3 2026 (Talent Competition)";
+        entry = entry.replace(/^Ms\.\s*Talent\s*:\s*/i, "").trim();
+        if (Number.isInteger(rank) && rank >= 8 && rank <= 12) {
+          rank = rank - 7;
+          pointsOverride = null;
+        } else if (rank === 7) {
+          rank = 6;
+        }
+      }
+    }
 
     if (!competition) {
       warnings.push(`Row ${line}: missing competition`);
