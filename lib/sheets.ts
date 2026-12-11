@@ -69,6 +69,20 @@ export function parseSheet(
   const valid = new Set(schools.map((s) => s.code));
 
   // competition name -> { cluster, scale, participants }
+  const existingCompNames = new Set(
+    competitionRows.map((c) => norm(c[2])).filter(Boolean),
+  );
+  const SPLIT_PAGEANT_MAP: Record<string, string[]> = {
+    "MR. AND MS. CAASUC 3 2026 (TALENT COMPETITION)": [
+      "Mr. CAASUC 3 2026 (Talent Competition)",
+      "Ms. CAASUC 3 2026 (Talent Competition)",
+    ],
+    "MR. AND MS. CAASUC 3 CORONATION NIGHT": [
+      "Mr. CAASUC 3 2026",
+      "Ms. CAASUC 3 2026",
+    ],
+  };
+
   const competitions: CompetitionMeta[] = [];
   const compOf = new Map<
     string,
@@ -88,15 +102,24 @@ export function parseSheet(
         : raw
           ? raw.split(",").map((x) => x.trim()).filter(Boolean)
           : [];
-    compOf.set(name.toUpperCase(), {
-      name,
-      cluster,
-      scale,
-      participants,
-    });
-    // Skip footer note rows that have no competition ID in column A
-    if (id) {
-      competitions.push({ name, cluster, scale, schedule, participants });
+
+    const splitTargets = SPLIT_PAGEANT_MAP[name.toUpperCase()];
+    const shouldSplit =
+      Boolean(splitTargets) &&
+      splitTargets.every((target) => !existingCompNames.has(target.toUpperCase()));
+
+    const namesToRegister = shouldSplit ? splitTargets : [name];
+    for (const regName of namesToRegister) {
+      compOf.set(regName.toUpperCase(), {
+        name: regName,
+        cluster,
+        scale,
+        participants,
+      });
+      // Skip footer note rows that have no competition ID in column A
+      if (id) {
+        competitions.push({ name: regName, cluster, scale, schedule, participants });
+      }
     }
   }
 

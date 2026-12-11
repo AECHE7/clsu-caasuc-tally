@@ -178,4 +178,34 @@ check("end to end: published rows reach the standings", () => {
   assert.equal(buildResults(out.rows, out.schools).length, 2);
 });
 
+check("combined pageant and talent events split into 4 individual events", () => {
+  const splitComps = [
+    ["C25", "Special Category", "Mr. and Ms. CAASUC 3 2026 (Talent Competition)", "Dec 8", "pending", "talent", ""],
+    ["C30", "Special Category", "Mr. and Ms. CAASUC 3 Coronation Night", "Dec 9", "pending", "", "ALL"],
+  ];
+  const out = parseSheet(SCHOOLS, splitComps, [
+    ["", "Mr. CAASUC 3 2026", "CLSU", 1, "Candidate A", true, "", ""],
+    ["", "Ms. CAASUC 3 2026", "NEUST", 1, "Candidate B", true, "", ""],
+    ["", "Mr. CAASUC 3 2026 (Talent Competition)", "TSU", 1, "Candidate C", true, "", ""],
+    ["", "Ms. CAASUC 3 2026 (Talent Competition)", "CLSU", 2, "Candidate D", true, "", ""],
+  ]);
+  assert.equal(out.warnings.length, 0);
+  assert.deepEqual(
+    out.competitions.map((c) => c.name),
+    [
+      "Mr. CAASUC 3 2026 (Talent Competition)",
+      "Ms. CAASUC 3 2026 (Talent Competition)",
+      "Mr. CAASUC 3 2026",
+      "Ms. CAASUC 3 2026",
+    ],
+  );
+  const s = buildStandings(out.rows, out.schools);
+  // CLSU: 10 (Mr 1st) + 1 (Ms derived part) + 4 (Ms Talent 2nd) = 15
+  assert.equal(s.find((x) => x.school === "CLSU")!.points, 15);
+  // NEUST: 1 (Mr derived part) + 10 (Ms 1st) = 11
+  assert.equal(s.find((x) => x.school === "NEUST")!.points, 11);
+  // TSU: 1 (Mr derived part) + 1 (Ms derived part) + 5 (Mr Talent 1st) = 7
+  assert.equal(s.find((x) => x.school === "TSU")!.points, 7);
+});
+
 console.log(`\n${passed} checks passed`);
